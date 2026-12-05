@@ -2,6 +2,8 @@
 
 android skip ads
 
+Modified version (2026-12-05): Spanish/English keywords, retry and rule loading fixes.
+
 # How to use
 
 1. Get accessibility permissions.  

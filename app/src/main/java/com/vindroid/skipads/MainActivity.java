@@ -67,6 +67,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                 if (result) {
                     mConfigDataTextView.setText(RuleSettings.getInstance(this).getRuleData());
                     Intent intent = new Intent(Constants.ACTION_RULE_UPDATE);
+                    intent.setPackage(getPackageName());
                     sendBroadcast(intent);
                 } else {
                     mConfigDataTextView.setText("The rule file has errors, cannot be loaded");
