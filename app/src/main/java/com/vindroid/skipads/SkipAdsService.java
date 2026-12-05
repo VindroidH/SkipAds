@@ -38,6 +38,9 @@ public class SkipAdsService extends AccessibilityService {
     private long mDeadline;
     private long mLastAction;
     private boolean mDone;
+    private final Runnable mCoverTick = this::updateCovers;
+    private CoverLayer mCovers;
+    private String mCoverPackage = "";
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
@@ -46,6 +49,12 @@ public class SkipAdsService extends AccessibilityService {
         }
         String packageName = event.getPackageName().toString();
         if (RuleSettings.getInstance(this).getRule(packageName) == null) {
+            return;
+        }
+        mCoverPackage = packageName;
+        mHandler.removeCallbacks(mCoverTick);
+        mHandler.post(mCoverTick);
+        if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
             return;
         }
         if (event.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
@@ -82,6 +91,30 @@ public class SkipAdsService extends AccessibilityService {
         mHandler.postDelayed(mRetry, RETRY_MS);
     }
 
+    private void updateCovers() {
+        Rule rule = RuleSettings.getInstance(this).getRule(mCoverPackage);
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (rule == null || root == null
+                || !mCoverPackage.contentEquals(String.valueOf(root.getPackageName()))) {
+            mCovers.clear();
+            return;
+        }
+        java.util.List<Rect> rects = new java.util.ArrayList<>();
+        boolean active = false;
+        if (Rule.TYPE_CUSTOM.equals(rule.getType())) {
+            for (CustomRule custom : rule.getCustomRules().values()) {
+                if (Rule.ACTION_COVER.equals(custom.getAction())) {
+                    active = true;
+                    rects.addAll(mCovers.find(root, custom.getKeyword()));
+                }
+            }
+        }
+        mCovers.show(rects);
+        if (active) {
+            mHandler.postDelayed(mCoverTick, 250);
+        }
+    }
+
     private boolean skipAds(AccessibilityNodeInfo root, Rule rule) {
         if (Rule.TYPE_DEFAULT.equals(rule.getType())) {
             return tryDefaults(root, Rule.ACTION_CLICK);
@@ -90,6 +123,9 @@ public class SkipAdsService extends AccessibilityService {
             return false;
         }
         for (CustomRule custom : rule.getCustomRules().values()) {
+            if (Rule.ACTION_COVER.equals(custom.getAction())) {
+                continue;
+            }
             String cls = custom.getClassName();
             if (!TextUtils.isEmpty(cls) && !mClass.equalsIgnoreCase(cls)) {
                 continue;
@@ -159,11 +195,14 @@ public class SkipAdsService extends AccessibilityService {
     @Override
     public void onInterrupt() {
         mHandler.removeCallbacks(mRetry);
+        mHandler.removeCallbacks(mCoverTick);
+        mCovers.clear();
     }
 
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
+        mCovers = new CoverLayer(this);
         mRuleReceiver = new RuleBroadcastReceiver();
         IntentFilter filter = new IntentFilter(Constants.ACTION_RULE_UPDATE);
         ContextCompat.registerReceiver(
@@ -175,6 +214,10 @@ public class SkipAdsService extends AccessibilityService {
     public void onDestroy() {
         super.onDestroy();
         mHandler.removeCallbacks(mRetry);
+        mHandler.removeCallbacks(mCoverTick);
+        if (mCovers != null) {
+            mCovers.clear();
+        }
         if (mRuleReceiver != null) {
             unregisterReceiver(mRuleReceiver);
         }

@@ -2,7 +2,7 @@
 
 android skip ads
 
-Modified version (2026-12-05): Spanish/English keywords, retry and rule loading fixes.
+Modified version (2026-12-05): Spanish/English keywords, retry and rule loading fixes, `cover` action.
 
 # How to use
 
