@@ -25,6 +25,7 @@ public class Rule {
     public static final String ACTION_CLICK = "click";
     public static final String ACTION_BACK = "back";
     public static final String ACTION_COVER = "cover";
+    public static final String ACTION_MUTE = "mute";
 
     public static final String DEFAULT_KEYWORD = "跳过";
     public static final String DEFAULT_CLASS = "";

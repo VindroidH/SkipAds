@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Path;
 import android.graphics.Rect;
+import android.media.AudioManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -41,6 +42,7 @@ public class SkipAdsService extends AccessibilityService {
     private final Runnable mCoverTick = this::updateCovers;
     private CoverLayer mCovers;
     private String mCoverPackage = "";
+    private boolean mMuted;
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
@@ -97,21 +99,39 @@ public class SkipAdsService extends AccessibilityService {
         if (rule == null || root == null
                 || !mCoverPackage.contentEquals(String.valueOf(root.getPackageName()))) {
             mCovers.clear();
+            setMuted(false);
             return;
         }
         java.util.List<Rect> rects = new java.util.ArrayList<>();
         boolean active = false;
+        boolean mute = false;
         if (Rule.TYPE_CUSTOM.equals(rule.getType())) {
             for (CustomRule custom : rule.getCustomRules().values()) {
-                if (Rule.ACTION_COVER.equals(custom.getAction())) {
+                if (Rule.ACTION_COVER.equals(custom.getAction())
+                    || Rule.ACTION_MUTE.equals(custom.getAction())) {
                     active = true;
                     rects.addAll(mCovers.find(root, custom.getKeyword()));
+                } else if (Rule.ACTION_MUTE.equals(custom.getAction())) {
+                    active = true;
+                    mute |= !mCovers.find(root, custom.getKeyword()).isEmpty();
                 }
             }
         }
         mCovers.show(rects);
+        setMuted(mute);
         if (active) {
             mHandler.postDelayed(mCoverTick, 250);
+        }
+    }
+
+    private void setMuted(boolean mute) {
+        AudioManager audio = getSystemService(AudioManager.class);
+        if (mute && !mMuted && !audio.isStreamMute(AudioManager.STREAM_MUSIC)) {
+            audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0);
+            mMuted = true;
+        } else if (!mute && mMuted) {
+            audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0);
+            mMuted = false;
         }
     }
 
@@ -197,6 +217,7 @@ public class SkipAdsService extends AccessibilityService {
         mHandler.removeCallbacks(mRetry);
         mHandler.removeCallbacks(mCoverTick);
         mCovers.clear();
+        setMuted(false);
     }
 
     @Override
@@ -218,6 +239,7 @@ public class SkipAdsService extends AccessibilityService {
         if (mCovers != null) {
             mCovers.clear();
         }
+        setMuted(false);
         if (mRuleReceiver != null) {
             unregisterReceiver(mRuleReceiver);
         }
