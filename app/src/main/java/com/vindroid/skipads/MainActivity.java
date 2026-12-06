@@ -31,6 +31,11 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         mConfigBtn = findViewById(R.id.btn_config);
 
         mPermissionBtn.setOnClickListener(this);
+        findViewById(R.id.btn_shizuku).setOnClickListener(v -> new Thread(() -> {
+            String result = ShizukuHelper.enable(getApplicationContext());
+            runOnUiThread(() -> android.widget.Toast.makeText(
+                    this, result, android.widget.Toast.LENGTH_LONG).show());
+        }).start());
         mConfigBtn.setOnClickListener(this);
 
         mConfigDataTextView.setText(RuleSettings.getInstance(this).getRuleData());

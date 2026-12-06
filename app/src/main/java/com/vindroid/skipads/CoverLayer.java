@@ -45,6 +45,9 @@ class CoverLayer {
         DisplayMetrics screen = mService.getResources().getDisplayMetrics();
         Rect label = new Rect();
         node.getBoundsInScreen(label);
+        if (label.top > screen.heightPixels * 0.85f && label.right > screen.widthPixels * 0.95f) {
+            return new Rect(0, 0, screen.widthPixels, label.bottom);
+        }
         AccessibilityNodeInfo parent = node.getParent();
         for (int i = 0; i < 8 && parent != null; i++) {
             Rect r = new Rect();
