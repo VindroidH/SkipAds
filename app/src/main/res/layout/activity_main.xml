@@ -19,6 +19,12 @@
         android:layout_height="wrap_content"
         android:text="Auth a11y service" />
 
+    <Button
+        android:id="@+id/btn_shizuku"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Activar con Shizuku" />
+
     <TextView
         android:id="@+id/text_config_path"
         android:layout_width="wrap_content"

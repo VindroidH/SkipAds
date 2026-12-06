@@ -31,6 +31,11 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         mConfigBtn = findViewById(R.id.btn_config);
 
         mPermissionBtn.setOnClickListener(this);
+        findViewById(R.id.btn_shizuku).setOnClickListener(v -> new Thread(() -> {
+            String result = ShizukuHelper.enable(getApplicationContext());
+            runOnUiThread(() -> android.widget.Toast.makeText(
+                    this, result, android.widget.Toast.LENGTH_LONG).show());
+        }).start());
         mConfigBtn.setOnClickListener(this);
 
         mConfigDataTextView.setText(RuleSettings.getInstance(this).getRuleData());
@@ -67,6 +72,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                 if (result) {
                     mConfigDataTextView.setText(RuleSettings.getInstance(this).getRuleData());
                     Intent intent = new Intent(Constants.ACTION_RULE_UPDATE);
+                    intent.setPackage(getPackageName());
                     sendBroadcast(intent);
                 } else {
                     mConfigDataTextView.setText("The rule file has errors, cannot be loaded");

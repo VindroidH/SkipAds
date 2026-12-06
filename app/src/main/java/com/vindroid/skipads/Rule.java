@@ -24,6 +24,10 @@ public class Rule {
 
     public static final String ACTION_CLICK = "click";
     public static final String ACTION_BACK = "back";
+    public static final String ACTION_COVER = "cover";
+    public static final String ACTION_MUTE = "mute";
+    public static final String ACTION_SWIPE = "swipe";
+    public static final String ACTION_SCROLL = "scroll";
 
     public static final String DEFAULT_KEYWORD = "跳过";
     public static final String DEFAULT_CLASS = "";
@@ -39,7 +43,7 @@ public class Rule {
             return;
         }
         mType = json.optString(KEY_TYPE, TYPE_DEFAULT).toLowerCase();
-        mCustomRules = new HashMap<>();
+        mCustomRules = new java.util.LinkedHashMap<>();
         mClasses = new ArrayList<>();
         if (TYPE_CUSTOM.equals(mType)) {
             try {
@@ -48,7 +52,7 @@ public class Rule {
                 String key, cls, action;
                 for (int i = 0; i < customRules.length(); i++) {
                     rule = customRules.getJSONObject(i);
-                    key = rule.optString(CustomRule.KEY_KEYWORD, DEFAULT_KEYWORD).toLowerCase();
+                    key = rule.optString(CustomRule.KEY_KEYWORD, DEFAULT_KEYWORD);
                     cls = rule.optString(CustomRule.KEY_CLASS, DEFAULT_CLASS).toLowerCase();
                     action = rule.optString(CustomRule.KEY_ACTION, ACTION_CLICK).toLowerCase();
                     CustomRule customRule = new CustomRule(key, cls, action);

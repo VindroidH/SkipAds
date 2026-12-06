@@ -53,7 +53,7 @@ public class RuleSettings {
     public boolean load(Uri uri) {
         Log.d(TAG, "[loadConfig] file uri: " + uri);
         try (InputStream inputStream = mContext.getContentResolver().openInputStream(uri);
-             BufferedReader reader = new BufferedReader(new InputStreamReader(inputStream))) {
+             BufferedReader reader = new BufferedReader(new InputStreamReader(inputStream, java.nio.charset.StandardCharsets.UTF_8))) {
             StringBuilder stringBuilder = new StringBuilder();
             String line;
             while ((line = reader.readLine()) != null) {
@@ -61,8 +61,13 @@ public class RuleSettings {
             }
             String json = stringBuilder.toString();
             Log.d(TAG, "[loadConfig] data: " + json);
+            JSONArray array = new JSONArray(json);
+            for (int i = 0; i < array.length(); i++) {
+                array.getJSONObject(i).getString(KEY_PACKAGE);
+            }
+            mRules.clear();
+            loadRules(array);
             mSp.edit().putString(Constants.KEY_CONFIG_DATA, json).apply();
-            loadRules(new JSONArray(json));
             return true;
         } catch (IOException | JSONException e) {
             Log.e(TAG, "[load] catch exception", e);
