@@ -27,6 +27,7 @@ public class Rule {
     public static final String ACTION_COVER = "cover";
     public static final String ACTION_MUTE = "mute";
     public static final String ACTION_SWIPE = "swipe";
+    public static final String ACTION_SCROLL = "scroll";
 
     public static final String DEFAULT_KEYWORD = "跳过";
     public static final String DEFAULT_CLASS = "";

@@ -108,11 +108,13 @@ public class SkipAdsService extends AccessibilityService {
         boolean active = false;
         boolean mute = false;
         boolean swipe = false;
+        boolean scroll = false;
         if (Rule.TYPE_CUSTOM.equals(rule.getType())) {
             for (CustomRule custom : rule.getCustomRules().values()) {
                 if (Rule.ACTION_COVER.equals(custom.getAction())
                     || Rule.ACTION_MUTE.equals(custom.getAction())
-                    || Rule.ACTION_SWIPE.equals(custom.getAction())) {
+                    || Rule.ACTION_SWIPE.equals(custom.getAction())
+                    || Rule.ACTION_SCROLL.equals(custom.getAction())) {
                     active = true;
                     rects.addAll(mCovers.find(root, custom.getKeyword()));
                 } else if (Rule.ACTION_MUTE.equals(custom.getAction())) {
@@ -121,17 +123,21 @@ public class SkipAdsService extends AccessibilityService {
                 } else if (Rule.ACTION_SWIPE.equals(custom.getAction())) {
                     active = true;
                     swipe |= isFullScreenAd(root, custom.getKeyword());
+                } else if (Rule.ACTION_SCROLL.equals(custom.getAction())) {
+                    active = true;
+                    scroll |= !isFullScreenAd(root, custom.getKeyword())
+                            && !mCovers.find(root, custom.getKeyword()).isEmpty();
                 }
             }
         }
         mCovers.show(rects);
         setMuted(mute);
-        mSwipeSeen = swipe ? mSwipeSeen + 1 : 0;
+        mSwipeSeen = swipe || scroll ? mSwipeSeen + 1 : 0;
         long now = SystemClock.uptimeMillis();
-        if (mSwipeSeen >= 2 && now - mLastSwipe >= 2500) {
+        if (mSwipeSeen >= 2 && now - mLastSwipe >= (swipe ? 2500 : 1200)) {
             mLastSwipe = now;
             mSwipeSeen = 0;
-            swipeUp(root);
+            swipeUp(root, swipe ? 0.2f : 0.35f);
         }
         if (active) {
             mHandler.postDelayed(mCoverTick, 250);
@@ -158,12 +164,12 @@ public class SkipAdsService extends AccessibilityService {
         return false;
     }
 
-    private void swipeUp(AccessibilityNodeInfo root) {
+    private void swipeUp(AccessibilityNodeInfo root, float end) {
         Rect screen = new Rect();
         root.getBoundsInScreen(screen);
         Path path = new Path();
         path.moveTo(screen.centerX(), screen.height() * 0.7f);
-        path.lineTo(screen.centerX(), screen.height() * 0.2f);
+        path.lineTo(screen.centerX(), screen.height() * end);
         GestureDescription.Builder builder = new GestureDescription.Builder();
         builder.addStroke(new GestureDescription.StrokeDescription(path, 0, 250));
         boolean sent = dispatchGesture(builder.build(), null, null);
