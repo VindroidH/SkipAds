@@ -43,6 +43,8 @@ public class SkipAdsService extends AccessibilityService {
     private CoverLayer mCovers;
     private String mCoverPackage = "";
     private boolean mMuted;
+    private long mLastSwipe;
+    private int mSwipeSeen;
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
@@ -105,23 +107,67 @@ public class SkipAdsService extends AccessibilityService {
         java.util.List<Rect> rects = new java.util.ArrayList<>();
         boolean active = false;
         boolean mute = false;
+        boolean swipe = false;
         if (Rule.TYPE_CUSTOM.equals(rule.getType())) {
             for (CustomRule custom : rule.getCustomRules().values()) {
                 if (Rule.ACTION_COVER.equals(custom.getAction())
-                    || Rule.ACTION_MUTE.equals(custom.getAction())) {
+                    || Rule.ACTION_MUTE.equals(custom.getAction())
+                    || Rule.ACTION_SWIPE.equals(custom.getAction())) {
                     active = true;
                     rects.addAll(mCovers.find(root, custom.getKeyword()));
                 } else if (Rule.ACTION_MUTE.equals(custom.getAction())) {
                     active = true;
                     mute |= !mCovers.find(root, custom.getKeyword()).isEmpty();
+                } else if (Rule.ACTION_SWIPE.equals(custom.getAction())) {
+                    active = true;
+                    swipe |= isFullScreenAd(root, custom.getKeyword());
                 }
             }
         }
         mCovers.show(rects);
         setMuted(mute);
+        mSwipeSeen = swipe ? mSwipeSeen + 1 : 0;
+        long now = SystemClock.uptimeMillis();
+        if (mSwipeSeen >= 2 && now - mLastSwipe >= 2500) {
+            mLastSwipe = now;
+            mSwipeSeen = 0;
+            swipeUp(root);
+        }
         if (active) {
             mHandler.postDelayed(mCoverTick, 250);
         }
+    }
+
+    private boolean isFullScreenAd(AccessibilityNodeInfo root, String keyword) {
+        Rect screen = new Rect();
+        root.getBoundsInScreen(screen);
+        for (AccessibilityNodeInfo node : root.findAccessibilityNodeInfosByText(keyword)) {
+            CharSequence desc = node.getContentDescription();
+            CharSequence text = node.getText();
+            if (!node.isVisibleToUser()
+                    || !(keyword.equalsIgnoreCase(String.valueOf(desc))
+                    || keyword.equalsIgnoreCase(String.valueOf(text)))) {
+                continue;
+            }
+            Rect label = new Rect();
+            node.getBoundsInScreen(label);
+            if (label.top > screen.height() * 0.85f && label.right > screen.width() * 0.95f) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void swipeUp(AccessibilityNodeInfo root) {
+        Rect screen = new Rect();
+        root.getBoundsInScreen(screen);
+        Path path = new Path();
+        path.moveTo(screen.centerX(), screen.height() * 0.7f);
+        path.lineTo(screen.centerX(), screen.height() * 0.2f);
+        GestureDescription.Builder builder = new GestureDescription.Builder();
+        builder.addStroke(new GestureDescription.StrokeDescription(path, 0, 250));
+        boolean sent = dispatchGesture(builder.build(), null, null);
+        Log.i(TAG, "swipe: " + sent);
     }
 
     private void setMuted(boolean mute) {
