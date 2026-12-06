@@ -39,9 +39,8 @@ public class SkipAdsService extends AccessibilityService {
     private long mDeadline;
     private long mLastAction;
     private boolean mDone;
-    private final Runnable mCoverTick = this::updateCovers;
-    private CoverLayer mCovers;
-    private String mCoverPackage = "";
+    private final Runnable mLabelTick = this::checkLabels;
+    private String mLabelPackage = "";
     private boolean mMuted;
     private long mLastSwipe;
     private int mSwipeSeen;
@@ -55,9 +54,9 @@ public class SkipAdsService extends AccessibilityService {
         if (RuleSettings.getInstance(this).getRule(packageName) == null) {
             return;
         }
-        mCoverPackage = packageName;
-        mHandler.removeCallbacks(mCoverTick);
-        mHandler.post(mCoverTick);
+        mLabelPackage = packageName;
+        mHandler.removeCallbacks(mLabelTick);
+        mHandler.post(mLabelTick);
         if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
             return;
         }
@@ -95,42 +94,40 @@ public class SkipAdsService extends AccessibilityService {
         mHandler.postDelayed(mRetry, RETRY_MS);
     }
 
-    private void updateCovers() {
-        Rule rule = RuleSettings.getInstance(this).getRule(mCoverPackage);
+    private void checkLabels() {
+        Rule rule = RuleSettings.getInstance(this).getRule(mLabelPackage);
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (rule == null || root == null
-                || !mCoverPackage.contentEquals(String.valueOf(root.getPackageName()))) {
-            mCovers.clear();
+                || !mLabelPackage.contentEquals(String.valueOf(root.getPackageName()))) {
             setMuted(false);
             return;
         }
-        java.util.List<Rect> rects = new java.util.ArrayList<>();
         boolean active = false;
         boolean mute = false;
         boolean swipe = false;
         boolean scroll = false;
-        if (Rule.TYPE_CUSTOM.equals(rule.getType())) {
-            for (CustomRule custom : rule.getCustomRules().values()) {
-                if (Rule.ACTION_COVER.equals(custom.getAction())
-                    || Rule.ACTION_MUTE.equals(custom.getAction())
-                    || Rule.ACTION_SWIPE.equals(custom.getAction())
-                    || Rule.ACTION_SCROLL.equals(custom.getAction())) {
-                    active = true;
-                    rects.addAll(mCovers.find(root, custom.getKeyword()));
-                } else if (Rule.ACTION_MUTE.equals(custom.getAction())) {
-                    active = true;
-                    mute |= !mCovers.find(root, custom.getKeyword()).isEmpty();
-                } else if (Rule.ACTION_SWIPE.equals(custom.getAction())) {
-                    active = true;
-                    swipe |= isFullScreenAd(root, custom.getKeyword());
-                } else if (Rule.ACTION_SCROLL.equals(custom.getAction())) {
-                    active = true;
-                    scroll |= !isFullScreenAd(root, custom.getKeyword())
-                            && !mCovers.find(root, custom.getKeyword()).isEmpty();
-                }
+        for (CustomRule custom : rule.getCustomRules().values()) {
+            String action = custom.getAction();
+            if (!isLabelAction(action)) {
+                continue;
+            }
+            active = true;
+            String keyword = custom.getKeyword();
+            if (!LabelFinder.isVisible(root, keyword)) {
+                continue;
+            }
+            if (Rule.ACTION_MUTE.equals(action)) {
+                mute = true;
+                continue;
+            }
+            boolean fullScreen = isFullScreenAd(root, keyword);
+            if (!Rule.ACTION_SCROLL.equals(action) && fullScreen) {
+                swipe = true;
+            }
+            if (!Rule.ACTION_SWIPE.equals(action) && !fullScreen) {
+                scroll = true;
             }
         }
-        mCovers.show(rects);
         setMuted(mute);
         mSwipeSeen = swipe || scroll ? mSwipeSeen + 1 : 0;
         long now = SystemClock.uptimeMillis();
@@ -140,8 +137,13 @@ public class SkipAdsService extends AccessibilityService {
             swipeUp(root, swipe ? 0.2f : 0.35f);
         }
         if (active) {
-            mHandler.postDelayed(mCoverTick, 250);
+            mHandler.postDelayed(mLabelTick, 250);
         }
+    }
+
+    private static boolean isLabelAction(String action) {
+        return Rule.ACTION_COVER.equals(action) || Rule.ACTION_MUTE.equals(action)
+                || Rule.ACTION_SWIPE.equals(action) || Rule.ACTION_SCROLL.equals(action);
     }
 
     private boolean isFullScreenAd(AccessibilityNodeInfo root, String keyword) {
@@ -195,7 +197,7 @@ public class SkipAdsService extends AccessibilityService {
             return false;
         }
         for (CustomRule custom : rule.getCustomRules().values()) {
-            if (Rule.ACTION_COVER.equals(custom.getAction())) {
+            if (isLabelAction(custom.getAction())) {
                 continue;
             }
             String cls = custom.getClassName();
@@ -267,15 +269,13 @@ public class SkipAdsService extends AccessibilityService {
     @Override
     public void onInterrupt() {
         mHandler.removeCallbacks(mRetry);
-        mHandler.removeCallbacks(mCoverTick);
-        mCovers.clear();
+        mHandler.removeCallbacks(mLabelTick);
         setMuted(false);
     }
 
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
-        mCovers = new CoverLayer(this);
         mRuleReceiver = new RuleBroadcastReceiver();
         IntentFilter filter = new IntentFilter(Constants.ACTION_RULE_UPDATE);
         ContextCompat.registerReceiver(
@@ -287,10 +287,7 @@ public class SkipAdsService extends AccessibilityService {
     public void onDestroy() {
         super.onDestroy();
         mHandler.removeCallbacks(mRetry);
-        mHandler.removeCallbacks(mCoverTick);
-        if (mCovers != null) {
-            mCovers.clear();
-        }
+        mHandler.removeCallbacks(mLabelTick);
         setMuted(false);
         if (mRuleReceiver != null) {
             unregisterReceiver(mRuleReceiver);
