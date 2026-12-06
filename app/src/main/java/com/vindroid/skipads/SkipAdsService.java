@@ -159,7 +159,7 @@ public class SkipAdsService extends AccessibilityService {
             }
             Rect label = new Rect();
             node.getBoundsInScreen(label);
-            if (label.top > screen.height() * 0.85f && label.right > screen.width() * 0.95f) {
+            if (label.top > screen.height() * 0.85f) {
                 return true;
             }
         }
