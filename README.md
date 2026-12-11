@@ -2,6 +2,8 @@
 
 android skip ads
 
+Modified version (2026-12-05): Spanish/English keywords, retry and rule loading fixes, `cover`, `mute` and `swipe` actions, Shizuku activation, `scroll` action.
+
 # How to use
 
 1. Get accessibility permissions.  

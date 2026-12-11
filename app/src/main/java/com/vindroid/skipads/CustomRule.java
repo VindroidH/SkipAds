@@ -17,11 +17,41 @@ public class CustomRule {
     private final String mKeyword;
     private final String mClassName;
     private final String mAction;
+    private org.json.JSONObject mParams;
 
     public CustomRule(String keyword, String className, String action) {
         mKeyword = TextUtils.isEmpty(keyword) ? Rule.DEFAULT_KEYWORD : keyword;
         mClassName = TextUtils.isEmpty(className) ? Rule.DEFAULT_CLASS : className;
         mAction = TextUtils.isEmpty(action) ? Rule.DEFAULT_ACTION : action;
+    }
+
+    void setParams(org.json.JSONObject params) {
+        mParams = params;
+    }
+
+    String text(String name, String fallback) {
+        return mParams == null ? fallback : mParams.optString(name, fallback);
+    }
+
+    boolean flag(String name) {
+        return mParams != null && mParams.optBoolean(name, false);
+    }
+
+    boolean isAdvanced() {
+        if (mParams == null) {
+            return false;
+        }
+        for (String key : new String[]{"match", "field", "node", "clickable", "unless",
+                "x_min", "x_max", "y_min", "y_max", "inside"}) {
+            if (mParams.has(key)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    int param(String name, int fallback) {
+        return mParams == null ? fallback : mParams.optInt(name, fallback);
     }
 
     public String getId() {

@@ -1,0 +1,32 @@
+name: apk
+on:
+  push:
+  workflow_dispatch:
+  release:
+    types: [published]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: sh gradlew assembleDebug
+      - uses: actions/upload-artifact@v6
+        with:
+          name: skipads-debug
+          path: app/build/outputs/apk/debug/*.apk
+      - name: Adjuntar al release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+          cp "$APK" "SkipAds-cr-${TAG}-debug.apk"
+          sha256sum "SkipAds-cr-${TAG}-debug.apk" > SHA256.txt
+          gh release upload "$TAG" "SkipAds-cr-${TAG}-debug.apk" SHA256.txt AppRules/reglas-reels.json --clobber

@@ -31,9 +31,77 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         mConfigBtn = findViewById(R.id.btn_config);
 
         mPermissionBtn.setOnClickListener(this);
+        findViewById(R.id.btn_timing_reset).setOnClickListener(v -> {
+            getSharedPreferences("timing", MODE_PRIVATE).edit().clear().apply();
+            sendBroadcast(new Intent(Constants.ACTION_TIMING_RESET).setPackage(getPackageName()));
+            showTiming();
+        });
+        findViewById(R.id.btn_dns_list).setOnClickListener(v -> {
+            Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            pick.addCategory(Intent.CATEGORY_OPENABLE);
+            pick.setType("*/*");
+            startActivityForResult(pick, 12303);
+        });
+        final android.widget.EditText urlEdit = findViewById(R.id.edit_dns_url);
+        final android.content.SharedPreferences prefs = getSharedPreferences("dns", MODE_PRIVATE);
+        urlEdit.setText(prefs.getString("url", ""));
+        findViewById(R.id.btn_dns_url).setOnClickListener(v -> {
+            final String address = urlEdit.getText().toString().trim();
+            toast("Descargando...");
+            new Thread(() -> {
+                String msg;
+                try {
+                    int count = DnsList.importFromUrl(getApplicationContext(), address);
+                    prefs.edit().putString("url", address).apply();
+                    msg = "Dominios cargados: " + count;
+                } catch (Exception e) {
+                    msg = "Error: " + e.getMessage();
+                }
+                final String result = msg;
+                runOnUiThread(() -> toast(result));
+            }).start();
+        });
+        findViewById(R.id.btn_dns).setOnClickListener(v -> {
+            if (DnsFilterService.sRunning) {
+                startService(new Intent(this, DnsFilterService.class)
+                        .setAction(DnsFilterService.ACTION_STOP));
+                toast("Filtro DNS desactivado");
+                return;
+            }
+            Intent prepare = android.net.VpnService.prepare(this);
+            if (prepare != null) {
+                startActivityForResult(prepare, 12302);
+            } else {
+                startDns();
+            }
+        });
+        findViewById(R.id.btn_shizuku).setOnClickListener(v -> new Thread(() -> {
+            String result = ShizukuHelper.enable(getApplicationContext());
+            runOnUiThread(() -> android.widget.Toast.makeText(
+                    this, result, android.widget.Toast.LENGTH_LONG).show());
+        }).start());
         mConfigBtn.setOnClickListener(this);
 
         mConfigDataTextView.setText(RuleSettings.getInstance(this).getRuleData());
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        showTiming();
+    }
+
+    private void showTiming() {
+        ((TextView) findViewById(R.id.text_timing)).setText(new TimingModel(this).summary());
+    }
+
+    private void toast(String text) {
+        android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show();
+    }
+
+    private void startDns() {
+        startService(new Intent(this, DnsFilterService.class));
+        toast("Filtro DNS activado");
     }
 
     @Override
@@ -58,6 +126,22 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     @Override
     protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == 12302) {
+            if (resultCode == RESULT_OK) {
+                startDns();
+            }
+            return;
+        }
+        if (requestCode == 12303) {
+            if (data != null && data.getData() != null) {
+                try {
+                    toast("Dominios cargados: " + DnsList.importFrom(this, data.getData()));
+                } catch (Exception e) {
+                    toast("Error: " + e.getMessage());
+                }
+            }
+            return;
+        }
         if (requestCode == 12301) {
             if (data != null) {
                 Uri uri = data.getData();
@@ -67,6 +151,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
                 if (result) {
                     mConfigDataTextView.setText(RuleSettings.getInstance(this).getRuleData());
                     Intent intent = new Intent(Constants.ACTION_RULE_UPDATE);
+                    intent.setPackage(getPackageName());
                     sendBroadcast(intent);
                 } else {
                     mConfigDataTextView.setText("The rule file has errors, cannot be loaded");

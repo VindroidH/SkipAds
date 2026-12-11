@@ -19,6 +19,49 @@
         android:layout_height="wrap_content"
         android:text="Auth a11y service" />
 
+    <Button
+        android:id="@+id/btn_shizuku"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Activar con Shizuku" />
+
+    <Button
+        android:id="@+id/btn_dns_list"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Cargar lista DNS" />
+
+    <EditText
+        android:id="@+id/edit_dns_url"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="https://raw.githubusercontent.com/usuario/repo/main/lista.txt"
+        android:importantForAutofill="no"
+        android:inputType="textUri" />
+
+    <Button
+        android:id="@+id/btn_dns_url"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Descargar lista desde URL" />
+
+    <Button
+        android:id="@+id/btn_dns"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Activar / desactivar filtro DNS" />
+
+    <Button
+        android:id="@+id/btn_timing_reset"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Reiniciar aprendizaje de tiempos" />
+
+    <TextView
+        android:id="@+id/text_timing"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
     <TextView
         android:id="@+id/text_config_path"
         android:layout_width="wrap_content"
