@@ -1,0 +1,1 @@
+{"root":["./src/App.tsx","./src/main.tsx","./src/components/OverviewPanel.tsx","./src/components/RuleTablePanel.tsx","./src/components/SchemaReferencePanel.tsx","./src/components/SimulatorPanel.tsx","./src/core/constants.ts","./src/core/md5.ts","./src/core/presets.ts","./src/core/ruleModels.ts","./src/core/ruleSettings.ts","./src/core/skipAdsService.ts"],"version":"5.9.3"}

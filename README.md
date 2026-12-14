@@ -1,43 +1,17 @@
 # SkipAds
 
-android skip ads
+React web rewrite of the SkipAds Android ad-skipping rule manager and accessibility matching simulator.
 
-# How to use
+## Features
 
-1. Get accessibility permissions.  
-   Each brand of mobile phone entrance has a slight difference, please find yourself.
-2. Load the configuration file.  
-   You can put the file(*.json) in the /sdcard root directory.
+- **Rule Configuration (`Overview`)**: Import JSON rule files (`Select rule config`), load the bundled `AppRules/app_rules.json` preset, edit and validate raw JSON, export configurations, and toggle Accessibility Service authorization (`Auth a11y service`) with `localStorage` persistence.
+- **Parsed Rule Table (`Rule Table`)**: Search and filter managed packages, inspect deterministic MD5 rule IDs, and add, append, or remove `default` / `custom` rules.
+- **Service Simulator (`Simulator`)**: Test the ported `SkipAdsService` engine (`windowId` deduplication, `200ms × 15` retry polling, `click`, bounding-box gesture tap, and `GLOBAL_ACTION_BACK`) against simulated app windows with live execution logs.
+- **Schema Reference (`Rule Schema`)**: Documentation for `package`, `rule`, `custom_rules`, `keyword`, `class`, and `action`.
 
-# Rule config
+## Running Locally
 
-| Name         | Type      | Description                                        |
-| :------------- | :---------- | :--------------------------------------------------- |
-| package      | String    | `*Required*` package name                          |
-| rule         | String    | `*Required*` value:`default`, `custom`             |
-| custom_rules | JSONArray | when rule is`custom` need this, see `custom rules` |
-
-`custom_rules`
-
-| Name    | Type   | Description                                                              |
-| :-------- | :------- | :------------------------------------------------------------------------- |
-| keyword | String | `*Optional*` triggered keyword, default value:`跳过`                     |
-| class   | String | `*Optional*` the class name of the triggered                             |
-| action  | String | `*Optional*` value:`click`, `back`, default value: `click`, see `action` |
-
-`action`
-
-| Name  | Description           |
-| :------ | :---------------------- |
-| click | click the view        |
-| back  | click the back button |
-
-```json
-[
-{"package": "com.test.app1", "rule": "default"},
-{"package": "com.test.app2", "rule": "custom", "custom_rules":[
-    {"keyword": "以后再说", "class": "com.test.app2.MainActivity", "action": "click"},
-    {"keyword": "马上更新", "action": "back"}
-]}
-]
+```bash
+npm install
+npm run dev
 ```
