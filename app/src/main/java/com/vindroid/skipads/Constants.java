@@ -8,5 +8,6 @@ public class Constants {
     public static final float START_ALPHA = 0.5f;
     public static final String SP_APP_CONFIG = "app_rules";
     public static final String KEY_CONFIG_DATA = "config_data";
+    public static final String ACTION_DIAG_START = "com.vindroid.skipads.DIAG_START";
     public static final String ACTION_RULE_UPDATE = "com.vindroid.skipads.RULE_UPDATE";
 }

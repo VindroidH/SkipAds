@@ -39,6 +39,11 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
             sendBroadcast(new Intent(Constants.ACTION_TIMING_RESET).setPackage(getPackageName()));
             showTiming();
         });
+        findViewById(R.id.btn_diag).setOnClickListener(v -> {
+            sendBroadcast(new Intent(Constants.ACTION_DIAG_START).setPackage(getPackageName()));
+            java.io.File dir = getExternalFilesDir(null);
+            toast("Grabando 60 s. Archivo en: " + (dir != null ? dir : getFilesDir()));
+        });
         findViewById(R.id.btn_dns_list).setOnClickListener(v -> {
             Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
             pick.addCategory(Intent.CATEGORY_OPENABLE);

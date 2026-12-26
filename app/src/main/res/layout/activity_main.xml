@@ -32,6 +32,12 @@
         android:text="Cargar reglas de cadena (.txt)" />
 
     <Button
+        android:id="@+id/btn_diag"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Diagnóstico 60 s" />
+
+    <Button
         android:id="@+id/btn_dns_list"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

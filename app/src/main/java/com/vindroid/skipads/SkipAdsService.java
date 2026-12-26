@@ -21,6 +21,7 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import androidx.core.content.ContextCompat;
 
 import com.vindroid.skipads.engine.ChainController;
+import com.vindroid.skipads.engine.DiagRecorder;
 import com.vindroid.skipads.engine.GestureInjector;
 
 import java.util.HashSet;
@@ -49,6 +50,8 @@ public class SkipAdsService extends AccessibilityService {
     private boolean mMuted;
     private FadeOverlay mFade;
     private ChainController mChains;
+    private DiagRecorder mDiag;
+    private volatile Set<String> mManaged = new HashSet<String>();
     private long mLastPeek;
     private boolean mLatched;
     private boolean mGone;
@@ -71,6 +74,9 @@ public class SkipAdsService extends AccessibilityService {
         String packageName = event.getPackageName().toString();
         if (mChains != null) {
             mChains.onEvent(packageName);
+        }
+        if (mDiag != null && mDiag.isRecording() && mManaged.contains(packageName)) {
+            mDiag.onEvent(event);
         }
         if (RuleSettings.getInstance(this).getRule(packageName) == null) {
             return;
@@ -370,10 +376,12 @@ public class SkipAdsService extends AccessibilityService {
         mFade = new FadeOverlay(this);
         mChains = new ChainController(this, mFade, new GestureInjector(this));
         mChains.recover();
+        mDiag = new DiagRecorder(this);
         mTiming = new TimingModel(this);
         mRuleReceiver = new RuleBroadcastReceiver();
         IntentFilter filter = new IntentFilter(Constants.ACTION_RULE_UPDATE);
         filter.addAction(Constants.ACTION_TIMING_RESET);
+        filter.addAction(Constants.ACTION_DIAG_START);
         ContextCompat.registerReceiver(
                 this, mRuleReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED);
         updateServiceInfo();
@@ -401,6 +409,7 @@ public class SkipAdsService extends AccessibilityService {
         if (mChains != null) {
             names.addAll(mChains.packages());
         }
+        mManaged = new HashSet<String>(names);
         String[] packageNames = names.toArray(new String[0]);
         AccessibilityServiceInfo info = getServiceInfo();
         info.packageNames = packageNames.length > 0 ? packageNames : new String[]{getPackageName()};
@@ -420,6 +429,10 @@ public class SkipAdsService extends AccessibilityService {
                 updateServiceInfo();
             } else if (Constants.ACTION_TIMING_RESET.equals(intent.getAction())) {
                 mTiming.reset();
+            } else if (Constants.ACTION_DIAG_START.equals(intent.getAction())) {
+                if (mDiag != null) {
+                    mDiag.start(60);
+                }
             }
         }
     }
