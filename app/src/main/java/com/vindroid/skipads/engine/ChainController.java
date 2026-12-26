@@ -15,6 +15,9 @@ import com.vindroid.skipads.core.LatencyCalibrator;
 import com.vindroid.skipads.core.RuleIndex;
 
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadFactory;
 
 /** Todo el trabajo debe ocurrir en el hilo principal. */
 public final class ChainController {
@@ -29,6 +32,15 @@ public final class ChainController {
     private final ChainRunner<android.view.accessibility.AccessibilityNodeInfo> mRunner;
     private final LatencyCalibrator mCalibrator;
     private final AnimationScaleGuard mGuard;
+    // Todas las llamadas al guardian deben quedar en este hilo (orden y fuera del hilo principal).
+    private final ExecutorService mGuardExec = Executors.newSingleThreadExecutor(new ThreadFactory() {
+        @Override
+        public Thread newThread(Runnable r) {
+            Thread t = new Thread(r, "SkipAds.Guard");
+            t.setDaemon(true);
+            return t;
+        }
+    });
     private final ShizukuShell mShell = new ShizukuShell();
     private final ShizukuInjector mShizukuInjector = new ShizukuInjector();
     private final Injector mFallbackInjector;
@@ -136,11 +148,7 @@ public final class ChainController {
                     .getBoolean("dry", false));
             mOverlay.showNow(235, 3000, 120);
             mInjector.choose();
-            try {
-                mGuard.engage();
-            } catch (Throwable t) {
-                Log.w(TAG, "guard engage", t);
-            }
+            submitGuard(0);
             if (mRunner.start(chain) && mRunner.isRunning()) {
                 mHandler.removeCallbacks(mTick);
                 mHandler.postDelayed(mTick, TICK_MS);
@@ -158,18 +166,34 @@ public final class ChainController {
 
     /** Restaura animaciones pendientes tras la muerte del proceso. */
     public void recover() {
-        try {
-            mGuard.recoverIfPending();
-        } catch (Throwable t) {
-            Log.w(TAG, "guard recover", t);
-        }
+        submitGuard(2);
     }
 
     private void releaseGuard() {
+        submitGuard(1);
+    }
+
+    /** 0 = engage, 1 = release, 2 = recover. Nunca bloquea ni lanza. */
+    private void submitGuard(final int op) {
         try {
-            mGuard.release();
+            mGuardExec.execute(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        if (op == 0) {
+                            mGuard.engage();
+                        } else if (op == 1) {
+                            mGuard.release();
+                        } else {
+                            mGuard.recoverIfPending();
+                        }
+                    } catch (Throwable t) {
+                        Log.w(TAG, "guard op " + op, t);
+                    }
+                }
+            });
         } catch (Throwable t) {
-            Log.w(TAG, "guard release", t);
+            Log.w(TAG, "guard submit", t);
         }
     }
 
