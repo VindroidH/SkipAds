@@ -167,4 +167,30 @@ public class ChainRunnerTest {
         run2.tick();
         assertEquals("timeout", r2.reason);
     }
+
+    @Test
+    public void abortStopsRunnerAndNotifies() {
+        FakeScreen sc = new FakeScreen();
+        Rec r = new Rec();
+        ChainRunner<String> run = new ChainRunner<String>(sc, new FakeClock(), r);
+        Chain c = chain();
+        assertTrue(run.start(c));
+        assertTrue(run.isRunning());
+        run.abort("interrupted");
+        assertEquals(1, r.aborted);
+        assertEquals("interrupted", r.reason);
+        assertEquals(0, r.abortIndex);
+        assertFalse(run.isRunning());
+        assertEquals(-1, run.nextDeadline());
+        assertTrue(run.start(c));
+    }
+
+    @Test
+    public void abortWhenIdleDoesNothing() {
+        Rec r = new Rec();
+        ChainRunner<String> run = new ChainRunner<String>(new FakeScreen(), new FakeClock(), r);
+        run.abort("interrupted");
+        assertEquals(0, r.aborted);
+        assertFalse(run.isRunning());
+    }
 }

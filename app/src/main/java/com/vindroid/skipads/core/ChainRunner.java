@@ -73,13 +73,15 @@ public final class ChainRunner<N> {
 
     public void tick() {
         if (chain == null) return;
-        long now = clock.now();
-        if (now > stepStart + chain.steps.get(index).timeoutMs) {
-            Chain c = chain;
-            int i = index;
-            chain = null;
-            listener.onAborted(c, i, "timeout", now - chainStart);
-        }
+        if (clock.now() > stepStart + chain.steps.get(index).timeoutMs) abort("timeout");
+    }
+
+    public void abort(String reason) {
+        if (chain == null) return;
+        Chain c = chain;
+        int i = index;
+        chain = null;
+        listener.onAborted(c, i, reason, clock.now() - chainStart);
     }
 
     public long nextDeadline() {

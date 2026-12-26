@@ -119,6 +119,7 @@ public final class ChainController {
     }
 
     public void onInterrupt() {
+        mRunner.abort("interrupted");
         mHandler.removeCallbacks(mTick);
         mOverlay.hide();
     }
