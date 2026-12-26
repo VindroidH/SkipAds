@@ -369,6 +369,7 @@ public class SkipAdsService extends AccessibilityService {
         super.onServiceConnected();
         mFade = new FadeOverlay(this);
         mChains = new ChainController(this, mFade, new GestureInjector(this));
+        mChains.recover();
         mTiming = new TimingModel(this);
         mRuleReceiver = new RuleBroadcastReceiver();
         IntentFilter filter = new IntentFilter(Constants.ACTION_RULE_UPDATE);

@@ -8,6 +8,7 @@ import android.os.SystemClock;
 import android.util.Log;
 
 import com.vindroid.skipads.FadeOverlay;
+import com.vindroid.skipads.core.AnimationScaleGuard;
 import com.vindroid.skipads.core.Chain;
 import com.vindroid.skipads.core.ChainRunner;
 import com.vindroid.skipads.core.LatencyCalibrator;
@@ -27,6 +28,11 @@ public final class ChainController {
     private final Handler mHandler = new Handler(Looper.getMainLooper());
     private final ChainRunner<android.view.accessibility.AccessibilityNodeInfo> mRunner;
     private final LatencyCalibrator mCalibrator;
+    private final AnimationScaleGuard mGuard;
+    private final ShizukuShell mShell = new ShizukuShell();
+    private final ShizukuInjector mShizukuInjector = new ShizukuInjector();
+    private final Injector mFallbackInjector;
+    private final TimedInjector mInjector = new TimedInjector();
     private RuleIndex mIndex;
     private long mCooldownUntil;
 
@@ -43,7 +49,26 @@ public final class ChainController {
     public ChainController(AccessibilityService s, FadeOverlay overlay, Injector injector) {
         mService = s;
         mOverlay = overlay;
-        mScreen = new AndroidScreen(s, injector);
+        mFallbackInjector = injector;
+        mInjector.choose();
+        mScreen = new AndroidScreen(s, mInjector);
+        final android.content.SharedPreferences guardPrefs =
+                s.getSharedPreferences("animguard", Context.MODE_PRIVATE);
+        mGuard = new AnimationScaleGuard(mShell, new AnimationScaleGuard.Persist() {
+            @Override
+            public String get() {
+                return guardPrefs.getString("pending", null);
+            }
+
+            @Override
+            public void put(String value) {
+                if (value == null || value.isEmpty()) {
+                    guardPrefs.edit().remove("pending").commit();
+                } else {
+                    guardPrefs.edit().putString("pending", value).commit();
+                }
+            }
+        });
         mCalibrator = LatencyCalibrator.deserialize(
                 s.getSharedPreferences("calib", Context.MODE_PRIVATE).getString("data", ""), 50);
         mRunner = new ChainRunner<android.view.accessibility.AccessibilityNodeInfo>(
@@ -110,6 +135,12 @@ public final class ChainController {
             mRunner.setDryRun(mService.getSharedPreferences("chain", Context.MODE_PRIVATE)
                     .getBoolean("dry", false));
             mOverlay.showNow(235, 3000, 120);
+            mInjector.choose();
+            try {
+                mGuard.engage();
+            } catch (Throwable t) {
+                Log.w(TAG, "guard engage", t);
+            }
             if (mRunner.start(chain) && mRunner.isRunning()) {
                 mHandler.removeCallbacks(mTick);
                 mHandler.postDelayed(mTick, TICK_MS);
@@ -122,11 +153,54 @@ public final class ChainController {
         mRunner.abort("interrupted");
         mHandler.removeCallbacks(mTick);
         mOverlay.hide();
+        releaseGuard();
+    }
+
+    /** Restaura animaciones pendientes tras la muerte del proceso. */
+    public void recover() {
+        try {
+            mGuard.recoverIfPending();
+        } catch (Throwable t) {
+            Log.w(TAG, "guard recover", t);
+        }
+    }
+
+    private void releaseGuard() {
+        try {
+            mGuard.release();
+        } catch (Throwable t) {
+            Log.w(TAG, "guard release", t);
+        }
+    }
+
+    /** Elige inyector al iniciar cada cadena y registra la latencia de cada tap. */
+    private final class TimedInjector implements Injector {
+        private Injector mActive;
+        private String mKey = "inject#gesture";
+
+        void choose() {
+            if (mShell.available()) {
+                mActive = mShizukuInjector;
+                mKey = "inject#shizuku";
+            } else {
+                mActive = mFallbackInjector;
+                mKey = "inject#gesture";
+            }
+        }
+
+        @Override
+        public boolean tap(int x, int y) {
+            long t0 = SystemClock.uptimeMillis();
+            boolean ok = mActive.tap(x, y);
+            mCalibrator.record(mKey, SystemClock.uptimeMillis() - t0);
+            return ok;
+        }
     }
 
     private void end() {
         mHandler.removeCallbacks(mTick);
         mOverlay.hide();
+        releaseGuard();
         mCooldownUntil = SystemClock.uptimeMillis() + COOLDOWN_MS;
         mService.getSharedPreferences("calib", Context.MODE_PRIVATE).edit()
                 .putString("data", mCalibrator.serialize()).apply();
