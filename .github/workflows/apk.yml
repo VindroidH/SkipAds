@@ -15,7 +15,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - run: sh gradlew assembleDebug
+      - run: sh gradlew testDebugUnitTest assembleDebug
       - uses: actions/upload-artifact@v6
         with:
           name: skipads-debug

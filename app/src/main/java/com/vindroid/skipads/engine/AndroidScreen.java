@@ -1,0 +1,87 @@
+package com.vindroid.skipads.engine;
+
+import android.accessibilityservice.AccessibilityService;
+import android.graphics.Rect;
+import android.view.accessibility.AccessibilityNodeInfo;
+
+import com.vindroid.skipads.core.Matcher;
+import com.vindroid.skipads.core.Screen;
+
+import java.util.ArrayDeque;
+
+public final class AndroidScreen implements Screen<AccessibilityNodeInfo> {
+    private static final int MAX_NODES = 4000;
+    private static final int MAX_ANCESTORS = 6;
+
+    private final AccessibilityService mService;
+    private final Injector mFallback;
+    private String mPackage;
+
+    public AndroidScreen(AccessibilityService s, Injector fallback) {
+        mService = s;
+        mFallback = fallback;
+    }
+
+    /** Si no es null, find solo busca en una ventana de ese paquete. */
+    public void setExpectedPackage(String pkg) {
+        mPackage = pkg;
+    }
+
+    @Override
+    public AccessibilityNodeInfo find(Matcher m) {
+        AccessibilityNodeInfo root = mService.getRootInActiveWindow();
+        if (root == null) {
+            return null;
+        }
+        if (mPackage != null && !mPackage.contentEquals(String.valueOf(root.getPackageName()))) {
+            return null;
+        }
+        ArrayDeque<AccessibilityNodeInfo> queue = new ArrayDeque<AccessibilityNodeInfo>();
+        queue.add(root);
+        int seen = 0;
+        while (!queue.isEmpty() && seen < MAX_NODES) {
+            AccessibilityNodeInfo node = queue.poll();
+            seen++;
+            if (!node.isVisibleToUser()) {
+                continue;
+            }
+            CharSequence text = node.getText();
+            CharSequence desc = node.getContentDescription();
+            if (m.matches(text == null ? null : text.toString(),
+                    desc == null ? null : desc.toString(),
+                    node.getViewIdResourceName())) {
+                return node;
+            }
+            int n = node.getChildCount();
+            for (int i = 0; i < n; i++) {
+                AccessibilityNodeInfo child = node.getChild(i);
+                if (child != null) {
+                    queue.add(child);
+                }
+            }
+        }
+        return null;
+    }
+
+    @Override
+    public boolean click(AccessibilityNodeInfo node) {
+        AccessibilityNodeInfo cur = node;
+        for (int depth = 0; cur != null && depth <= MAX_ANCESTORS; depth++) {
+            if (cur.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                return true;
+            }
+            cur = cur.getParent();
+        }
+        Rect r = new Rect();
+        node.getBoundsInScreen(r);
+        if (r.isEmpty() || r.centerX() < 0 || r.centerY() < 0) {
+            return false;
+        }
+        return mFallback.tap(r.centerX(), r.centerY());
+    }
+
+    @Override
+    public boolean back() {
+        return mService.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
+    }
+}

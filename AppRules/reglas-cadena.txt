@@ -1,0 +1,15 @@
+! Reglas de cadena de SkipAds v2. Una regla por linea; las lineas que empiezan con ! son comentarios.
+! Sintaxis: paquete##campo<op>valor=>paso->paso
+!   campo: text | desc | id | any    op: = (igual) ~ (contiene) ^ (empieza) $ (termina)
+!   paso:  click campo<op>valor | back
+! El disparador es lo que identifica al anuncio; los pasos se ejecutan en orden.
+! SIN VERIFICAR: ajustar con el volcado de la fase 0.
+com.instagram.android##text=Cotizar=>click text=Bloquear->click text=No es relevante
+com.instagram.android##text=Ver detalles=>click text=Bloquear->click text=No es relevante
+com.instagram.android##text=Comprar=>click text=Bloquear->click text=No es relevante
+com.instagram.android##text=Me interesa=>click text=Bloquear->click text=No es relevante
+com.instagram.android##text=Más información=>click text=Bloquear->click text=No es relevante
+com.instagram.android##text=Registrarte=>click text=Bloquear->click text=No es relevante
+com.instagram.android##text=Reservar=>click text=Bloquear->click text=No es relevante
+com.instagram.android##text=Chatear por WhatsApp=>click text=Bloquear->click text=No es relevante
+com.instagram.android##text=Enviar solicitud=>click text=Bloquear->click text=No es relevante

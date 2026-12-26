@@ -12,6 +12,9 @@ import android.widget.TextView;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.vindroid.skipads.core.RuleTextParser;
+import com.vindroid.skipads.engine.RuleFile;
+
 public class MainActivity extends AppCompatActivity implements View.OnClickListener {
     private final String TAG = "SkipAds.MainActivity";
 
@@ -41,6 +44,12 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
             pick.addCategory(Intent.CATEGORY_OPENABLE);
             pick.setType("*/*");
             startActivityForResult(pick, 12303);
+        });
+        findViewById(R.id.btn_chain_rules).setOnClickListener(v -> {
+            Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            pick.addCategory(Intent.CATEGORY_OPENABLE);
+            pick.setType("*/*");
+            startActivityForResult(pick, 12304);
         });
         final android.widget.EditText urlEdit = findViewById(R.id.edit_dns_url);
         final android.content.SharedPreferences prefs = getSharedPreferences("dns", MODE_PRIVATE);
@@ -99,6 +108,21 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show();
     }
 
+    private String readText(Uri uri) throws java.io.IOException {
+        try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
+            if (in == null) {
+                throw new java.io.IOException("sin acceso");
+            }
+            java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
+            byte[] chunk = new byte[4096];
+            int n;
+            while ((n = in.read(chunk)) > 0) {
+                buf.write(chunk, 0, n);
+            }
+            return new String(buf.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+        }
+    }
+
     private void startDns() {
         startService(new Intent(this, DnsFilterService.class));
         toast("Filtro DNS activado");
@@ -136,6 +160,20 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
             if (data != null && data.getData() != null) {
                 try {
                     toast("Dominios cargados: " + DnsList.importFrom(this, data.getData()));
+                } catch (Exception e) {
+                    toast("Error: " + e.getMessage());
+                }
+            }
+            return;
+        }
+        if (requestCode == 12304) {
+            if (data != null && data.getData() != null) {
+                try {
+                    String text = readText(data.getData());
+                    RuleFile.save(this, text);
+                    RuleTextParser.Result parsed = RuleTextParser.parse(text);
+                    sendBroadcast(new Intent(Constants.ACTION_RULE_UPDATE).setPackage(getPackageName()));
+                    toast("Cadenas: " + parsed.chains.size() + ", errores: " + parsed.errors.size());
                 } catch (Exception e) {
                     toast("Error: " + e.getMessage());
                 }

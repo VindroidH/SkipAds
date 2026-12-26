@@ -8,7 +8,7 @@ import android.os.SystemClock;
 import android.view.View;
 import android.view.WindowManager;
 
-class FadeOverlay {
+public class FadeOverlay {
     private static final long MAX_MS = 900;
     private final AccessibilityService mService;
     private final WindowManager mWindows;
@@ -53,13 +53,39 @@ class FadeOverlay {
         mShownAt = SystemClock.uptimeMillis();
     }
 
+    public void showNow(int alpha, int capMs, int outMs) {
+        if (mView != null) {
+            return;
+        }
+        WindowManager.LayoutParams params = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.TRANSLUCENT);
+        View view = new View(mService);
+        view.setBackgroundColor(Color.argb(Math.max(0, Math.min(255, alpha)), 0, 0, 0));
+        try {
+            mWindows.addView(view, params);
+        } catch (RuntimeException e) {
+            return;
+        }
+        mOutMs = outMs;
+        view.postDelayed(this::hide, capMs);
+        mView = view;
+        mShownAt = SystemClock.uptimeMillis();
+    }
+
     void tick(boolean labelVisible) {
         if (mView != null && (!labelVisible || SystemClock.uptimeMillis() - mShownAt > MAX_MS)) {
             hide();
         }
     }
 
-    void hide() {
+    public void hide() {
         final View view = mView;
         if (view == null) {
             return;

@@ -26,6 +26,12 @@
         android:text="Activar con Shizuku" />
 
     <Button
+        android:id="@+id/btn_chain_rules"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Cargar reglas de cadena (.txt)" />
+
+    <Button
         android:id="@+id/btn_dns_list"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

@@ -20,8 +20,13 @@ import android.view.accessibility.AccessibilityNodeInfo;
 
 import androidx.core.content.ContextCompat;
 
+import com.vindroid.skipads.engine.ChainController;
+import com.vindroid.skipads.engine.GestureInjector;
+
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 public class SkipAdsService extends AccessibilityService {
     private static final String TAG = "SkipAds.SkipAdsService";
@@ -43,6 +48,7 @@ public class SkipAdsService extends AccessibilityService {
     private String mLabelPackage = "";
     private boolean mMuted;
     private FadeOverlay mFade;
+    private ChainController mChains;
     private long mLastPeek;
     private boolean mLatched;
     private boolean mGone;
@@ -63,6 +69,9 @@ public class SkipAdsService extends AccessibilityService {
             return;
         }
         String packageName = event.getPackageName().toString();
+        if (mChains != null) {
+            mChains.onEvent(packageName);
+        }
         if (RuleSettings.getInstance(this).getRule(packageName) == null) {
             return;
         }
@@ -349,6 +358,9 @@ public class SkipAdsService extends AccessibilityService {
     public void onInterrupt() {
         mHandler.removeCallbacks(mRetry);
         mHandler.removeCallbacks(mLabelTick);
+        if (mChains != null) {
+            mChains.onInterrupt();
+        }
         setMuted(false);
     }
 
@@ -356,6 +368,7 @@ public class SkipAdsService extends AccessibilityService {
     protected void onServiceConnected() {
         super.onServiceConnected();
         mFade = new FadeOverlay(this);
+        mChains = new ChainController(this, mFade, new GestureInjector(this));
         mTiming = new TimingModel(this);
         mRuleReceiver = new RuleBroadcastReceiver();
         IntentFilter filter = new IntentFilter(Constants.ACTION_RULE_UPDATE);
@@ -380,7 +393,14 @@ public class SkipAdsService extends AccessibilityService {
     }
 
     private void updateServiceInfo() {
-        String[] packageNames = RuleSettings.getInstance(this).getManagedApps();
+        Set<String> names = new HashSet<String>();
+        for (String managed : RuleSettings.getInstance(this).getManagedApps()) {
+            names.add(managed);
+        }
+        if (mChains != null) {
+            names.addAll(mChains.packages());
+        }
+        String[] packageNames = names.toArray(new String[0]);
         AccessibilityServiceInfo info = getServiceInfo();
         info.packageNames = packageNames.length > 0 ? packageNames : new String[]{getPackageName()};
         info.flags = AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS
@@ -393,6 +413,9 @@ public class SkipAdsService extends AccessibilityService {
         @Override
         public void onReceive(Context context, Intent intent) {
             if (Constants.ACTION_RULE_UPDATE.equals(intent.getAction())) {
+                if (mChains != null) {
+                    mChains.reload();
+                }
                 updateServiceInfo();
             } else if (Constants.ACTION_TIMING_RESET.equals(intent.getAction())) {
                 mTiming.reset();
