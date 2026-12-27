@@ -50,6 +50,7 @@ public final class ChainController {
     });
     private final ShizukuShell mShell = new ShizukuShell();
     private final ShizukuInjector mShizukuInjector = new ShizukuInjector();
+    private final UinputInjector mUinputInjector;
     private final Injector mFallbackInjector;
     private final TimedInjector mInjector = new TimedInjector();
     private RuleIndex mIndex;
@@ -85,6 +86,7 @@ public final class ChainController {
         mService = s;
         mOverlay = overlay;
         mFallbackInjector = injector;
+        mUinputInjector = new UinputInjector(s, mShell);
         mInjector.choose();
         mScreen = new AndroidScreen(s, mInjector);
         final android.content.SharedPreferences guardPrefs =
@@ -239,6 +241,7 @@ public final class ChainController {
     /** Fin de vida: interrumpe, libera el guardian y cierra el hilo tras las tareas ya encoladas. */
     public void destroy() {
         onInterrupt();
+        mUinputInjector.stop();
         mGuardExec.shutdown();
     }
 
@@ -282,6 +285,12 @@ public final class ChainController {
 
         void choose() {
             if (mShell.available()) {
+                mUinputInjector.startAsync();
+            }
+            if (mUinputInjector.available()) {
+                mActive = mUinputInjector;
+                mKey = "inject#uinput";
+            } else if (mShell.available()) {
                 mActive = mShizukuInjector;
                 mKey = "inject#shizuku";
             } else {
@@ -294,6 +303,12 @@ public final class ChainController {
         public boolean tap(int x, int y) {
             long t0 = SystemClock.uptimeMillis();
             boolean ok = mActive.tap(x, y);
+            if (!ok && mActive == mUinputInjector) {
+                // Demonio caido a mitad de cadena: este toque va por Shizuku o gesto.
+                mActive = mShell.available() ? (Injector) mShizukuInjector : mFallbackInjector;
+                mKey = mActive == mShizukuInjector ? "inject#shizuku" : "inject#gesture";
+                ok = mActive.tap(x, y);
+            }
             mCalibrator.record(mKey, SystemClock.uptimeMillis() - t0);
             return ok;
         }

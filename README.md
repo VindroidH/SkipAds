@@ -52,6 +52,9 @@ Cierra anuncios de Facebook e Instagram con una cadena de toques guiada por even
 2. Active el servicio de accesibilidad (**Auth a11y service**).
 3. Opcional: **Activar con Shizuku** para el respaldo de toques por shell y para poner las animaciones a 0 durante la cadena. Cualquier mejora de velocidad de esa inyeccion esta por medir en la fase 0; no se promete.
 
+### Toque por uinput (opcional, con Shizuku)
+Con Shizuku activo, SkipAds lanza un demonio nativo (`native/uinputd`, Rust) que crea una pantalla tactil virtual y recibe los toques por una linea de texto, sin lanzar un proceso por toque. Es la primera opcion cuando esta disponible (etiqueta de latencia `inject#uinput`). Orden de respaldo: uinput, luego `input tap` por Shizuku (`inject#shizuku`), luego gesto de accesibilidad (`inject#gesture`). Si el demonio no arranca o muere, se usa el siguiente automaticamente. La ganancia de velocidad se debe confirmar con los numeros de la fase 0; no se promete ninguna. No probado en dispositivo.
+
 ### Fase 0 (obligatoria antes de confiar en las reglas)
 1. Pulse **Diagnóstico 60 s** y desplacese por Facebook e Instagram. Durante la grabacion se registran ambas apps aunque no haya reglas cargadas; si no se puede crear el archivo, el servicio avisa con un aviso en pantalla.
 2. Recupere `diag-*.txt`. En Android 13 `Android/data` no se ve en el gestor de archivos: use `adb pull /sdcard/Android/data/com.vindroid.skipads.cr/files/<archivo>` o, desde Termux, `rish -c 'cat /sdcard/Android/data/com.vindroid.skipads.cr/files/<archivo>' > <archivo>`.
