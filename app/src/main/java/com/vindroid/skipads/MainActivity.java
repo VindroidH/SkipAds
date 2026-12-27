@@ -40,9 +40,12 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
             showTiming();
         });
         findViewById(R.id.btn_diag).setOnClickListener(v -> {
+            if (!isServiceEnabled()) {
+                toast("Activa el servicio de accesibilidad de SkipAds primero");
+                startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));
+                return;
+            }
             sendBroadcast(new Intent(Constants.ACTION_DIAG_START).setPackage(getPackageName()));
-            java.io.File dir = getExternalFilesDir(null);
-            toast("Grabando 60 s (si falla se avisa). Archivo diag-*.txt en: " + (dir != null ? dir : getFilesDir()));
         });
         findViewById(R.id.btn_dns_list).setOnClickListener(v -> {
             Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
@@ -107,6 +110,24 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
 
     private void showTiming() {
         ((TextView) findViewById(R.id.text_timing)).setText(new TimingModel(this).summary());
+    }
+
+    private boolean isServiceEnabled() {
+        String enabled = android.provider.Settings.Secure.getString(getContentResolver(),
+                android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+        if (enabled == null) {
+            return false;
+        }
+        String cn = new android.content.ComponentName(this, SkipAdsService.class)
+                .flattenToString();
+        String shortCn = new android.content.ComponentName(this, SkipAdsService.class)
+                .flattenToShortString();
+        for (String part : enabled.split(":")) {
+            if (part.equalsIgnoreCase(cn) || part.equalsIgnoreCase(shortCn)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void toast(String text) {

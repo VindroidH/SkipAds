@@ -57,7 +57,7 @@ Con Shizuku activo, SkipAds lanza un demonio nativo (`native/uinputd`, Rust) que
 
 ### Fase 0 (obligatoria antes de confiar en las reglas)
 1. Pulse **Diagnóstico 60 s** y desplacese por Facebook e Instagram. Durante la grabacion se registran ambas apps aunque no haya reglas cargadas; si no se puede crear el archivo, el servicio avisa con un aviso en pantalla.
-2. Recupere `diag-*.txt`. En Android 13 `Android/data` no se ve en el gestor de archivos: use `adb pull /sdcard/Android/data/com.vindroid.skipads.cr/files/<archivo>` o, desde Termux, `rish -c 'cat /sdcard/Android/data/com.vindroid.skipads.cr/files/<archivo>' > <archivo>`.
+2. Al terminar (60 s) un aviso indica la ruta. El archivo `diag-*.txt` queda en **Descargas/SkipAds** (visible en el gestor de archivos, Android 10+) y tambien en `Android/data/com.vindroid.skipads.cr/files/` (oculto en Android 13: `adb pull` o `rish -c 'cat ...'`). Si el servicio de accesibilidad no esta activo, el boton abre sus ajustes en vez de grabar.
 3. El archivo contiene texto visible en pantalla. Queda solo en el telefono; revisenlo antes de compartirlo.
 
 ### Reglas de cadena

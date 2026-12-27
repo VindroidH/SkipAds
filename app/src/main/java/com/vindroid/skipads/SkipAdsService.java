@@ -413,6 +413,8 @@ public class SkipAdsService extends AccessibilityService {
             try {
                 mDiag = new DiagRecorder(this);
                 mDiag.setOnStopped(this::updateServiceInfo);
+                mDiag.setOnResult(m -> Toast.makeText(SkipAdsService.this, m,
+                        Toast.LENGTH_LONG).show());
             } catch (Throwable t) {
                 Log.w(TAG, "diag init failed", t);
                 mDiag = null;
@@ -503,6 +505,9 @@ public class SkipAdsService extends AccessibilityService {
             } else if (Constants.ACTION_DIAG_START.equals(intent.getAction())) {
                 if (mDiag != null && mDiag.start(60)) {
                     updateServiceInfo();
+                    Toast.makeText(SkipAdsService.this,
+                            "Grabando 60 s: abre Facebook o Instagram",
+                            Toast.LENGTH_LONG).show();
                 } else {
                     Toast.makeText(SkipAdsService.this,
                             "No se pudo iniciar el diagnostico (no se pudo crear el archivo)",

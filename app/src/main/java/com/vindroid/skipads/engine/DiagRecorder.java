@@ -1,10 +1,15 @@
 package com.vindroid.skipads.engine;
 
 import android.accessibilityservice.AccessibilityService;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.graphics.Rect;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.provider.MediaStore;
 import android.util.Log;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -14,7 +19,10 @@ import com.vindroid.skipads.core.TreeLine;
 import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
@@ -43,7 +51,9 @@ public final class DiagRecorder {
     private long mLastTry;
     private int mDumps;
     private int mLines;
+    private int mEvents;
     private volatile Runnable mOnStopped;
+    private volatile java.util.function.Consumer<String> mOnResult;
 
     public DiagRecorder(AccessibilityService s) {
         mService = s;
@@ -67,6 +77,7 @@ public final class DiagRecorder {
             mFile = file;
             mDumps = 0;
             mLines = 0;
+            mEvents = 0;
             mLastTry = 0;
             mRecording = true;
             mHandler.postDelayed(mStop, Math.max(1, seconds) * 1000L);
@@ -92,12 +103,29 @@ public final class DiagRecorder {
         mOnStopped = r;
     }
 
+    /** Recibe (en hilo principal) el mensaje final con la ubicacion del archivo. */
+    public void setOnResult(java.util.function.Consumer<String> c) {
+        mOnResult = c;
+    }
+
     public void stop() {
+        final File file;
+        final int events;
+        final int lines;
         synchronized (this) {
+            if (!mRecording) {
+                return;
+            }
             mHandler.removeCallbacks(mStop);
             mRecording = false;
             closeQuietly();
             Log.i(TAG, "stopped, dumps=" + mDumps);
+            file = mFile;
+            events = mEvents;
+            lines = mDumps;
+        }
+        if (file != null) {
+            new Thread(() -> finish(file, events, lines), "diag-copy").start();
         }
         Runnable r = mOnStopped;
         if (r != null) {
@@ -106,6 +134,86 @@ public final class DiagRecorder {
             } catch (Throwable t) {
                 Log.w(TAG, "onStopped failed: " + t);
             }
+        }
+    }
+
+    private void finish(File file, int events, int dumps) {
+        String msg;
+        try {
+            if (file.length() == 0 || (events == 0 && dumps == 0)) {
+                msg = "Diagnostico vacio. 0 eventos: servicio sin permiso sobre "
+                        + "Facebook/Instagram o no los abriste";
+            } else {
+                String where = copyToDownloads(file);
+                if (where != null) {
+                    msg = "Diagnostico listo: " + where;
+                } else {
+                    msg = "Diagnostico listo: " + file.getAbsolutePath();
+                }
+                if (events == 0) {
+                    msg += ". 0 eventos de Facebook/Instagram";
+                }
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "finish failed: " + t);
+            msg = "Diagnostico listo: " + file.getAbsolutePath();
+        }
+        final String out = msg;
+        mHandler.post(() -> {
+            java.util.function.Consumer<String> c = mOnResult;
+            if (c != null) {
+                try {
+                    c.accept(out);
+                } catch (Throwable t) {
+                    Log.w(TAG, "onResult failed: " + t);
+                }
+            }
+        });
+    }
+
+    /** @return "Descargas/SkipAds/nombre" o null si no se pudo copiar. */
+    private String copyToDownloads(File file) {
+        if (Build.VERSION.SDK_INT < 29) {
+            Log.i(TAG, "API<29: sin copia a Descargas");
+            return null;
+        }
+        Uri uri = null;
+        ContentResolver cr = mService.getContentResolver();
+        try {
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.MediaColumns.DISPLAY_NAME, file.getName());
+            v.put(MediaStore.MediaColumns.MIME_TYPE, "text/plain");
+            v.put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/SkipAds");
+            v.put(MediaStore.MediaColumns.IS_PENDING, 1);
+            uri = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+            if (uri == null) {
+                return null;
+            }
+            try (InputStream in = new FileInputStream(file);
+                 OutputStream out = cr.openOutputStream(uri)) {
+                if (out == null) {
+                    throw new IOException("no output stream");
+                }
+                byte[] buf = new byte[16384];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    out.write(buf, 0, n);
+                }
+            }
+            ContentValues done = new ContentValues();
+            done.put(MediaStore.MediaColumns.IS_PENDING, 0);
+            cr.update(uri, done, null, null);
+            return "Descargas/SkipAds/" + file.getName();
+        } catch (Throwable t) {
+            Log.w(TAG, "copy to Downloads failed: " + t);
+            if (uri != null) {
+                try {
+                    cr.delete(uri, null, null);
+                } catch (Throwable ignored) {
+                    // nada
+                }
+            }
+            return null;
         }
     }
 
@@ -128,6 +236,7 @@ public final class DiagRecorder {
         }
         try {
             long now = SystemClock.uptimeMillis();
+            mEvents++;
             CharSequence pkg = e.getPackageName();
             CharSequence cls = e.getClassName();
             writeLine("E " + now + " " + AccessibilityEvent.eventTypeToString(e.getEventType())
