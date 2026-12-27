@@ -36,10 +36,14 @@ import java.util.regex.Pattern;
 public final class DiagRecorder {
     private static final String TAG = "SkipAds.DiagRecorder";
     private static final Pattern MARKER = Pattern.compile(
-            "Publicidad|Patrocinado|Sponsored|Sugerencia"
-                    + "|Ocultar|Reportar|interesa|relevante|Bloquear|anuncio|Por qu\u00e9", Pattern.CASE_INSENSITIVE);
+            "Anuncio|Omitir|Saltar|Sponsored|Promocionado|Publicidad|Patrocinado|Sugerencia"
+                    + "|Reportar|Ocultar|interesa|relevante|Bloquear|Por qu\u00e9", Pattern.CASE_INSENSITIVE);
+    /** Apps grabadas en una sesion de diagnostico. */
+    public static final String[] PACKAGES = {
+        "com.facebook.katana", "com.instagram.android",
+        "com.google.android.youtube", "com.google.android.googlequicksearchbox"};
     private static final long MIN_DUMP_GAP_MS = 400;
-    private static final int MAX_DUMPS = 200;
+    private static final int MAX_DUMPS_PER_PACKAGE = 60;
     private static final int MAX_NODES = 4000;
     private static final int FLUSH_EVERY = 25;
 
@@ -51,6 +55,7 @@ public final class DiagRecorder {
     private boolean mRecording;
     private long mLastTry;
     private int mDumps;
+    private final java.util.HashMap<String, Integer> mPkgDumps = new java.util.HashMap<String, Integer>();
     private int mLines;
     private int mEvents;
     private volatile Runnable mOnStopped;
@@ -77,6 +82,7 @@ public final class DiagRecorder {
                     new FileOutputStream(file), StandardCharsets.UTF_8));
             mFile = file;
             mDumps = 0;
+            mPkgDumps.clear();
             mLines = 0;
             mEvents = 0;
             mLastTry = 0;
@@ -143,7 +149,7 @@ public final class DiagRecorder {
         try {
             if (file.length() == 0 || (events == 0 && dumps == 0)) {
                 msg = "Diagnostico vacio. 0 eventos: servicio sin permiso sobre "
-                        + "Facebook/Instagram o no los abriste";
+                        + "Facebook/Instagram/YouTube/Discover o no los abriste";
             } else {
                 String where = copyToDownloads(file);
                 if (where != null) {
@@ -152,7 +158,7 @@ public final class DiagRecorder {
                     msg = "Diagnostico listo: " + file.getAbsolutePath();
                 }
                 if (events == 0) {
-                    msg += ". 0 eventos de Facebook/Instagram";
+                    msg += ". 0 eventos de las apps grabadas";
                 }
             }
         } catch (Throwable t) {
@@ -242,7 +248,9 @@ public final class DiagRecorder {
             CharSequence cls = e.getClassName();
             writeLine("E " + now + " " + AccessibilityEvent.eventTypeToString(e.getEventType())
                     + " " + pkg + " " + cls);
-            if (now - mLastTry < MIN_DUMP_GAP_MS || mDumps >= MAX_DUMPS) {
+            String pk = pkg == null ? "" : pkg.toString();
+            Integer done = mPkgDumps.get(pk);
+            if (now - mLastTry < MIN_DUMP_GAP_MS || (done != null && done >= MAX_DUMPS_PER_PACKAGE)) {
                 return;
             }
             String cn = cls == null ? "" : cls.toString();
@@ -260,7 +268,8 @@ public final class DiagRecorder {
                 return;
             }
             mDumps++;
-            writeLine("T " + now);
+            mPkgDumps.put(pk, done == null ? 1 : done + 1);
+            writeLine("T " + now + " " + pk);
             for (String line : lines) {
                 writeLine(line);
             }

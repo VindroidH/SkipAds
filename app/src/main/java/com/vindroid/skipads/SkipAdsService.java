@@ -82,7 +82,7 @@ public class SkipAdsService extends AccessibilityService {
             Log.w(TAG, "chains event failed", t);
         }
         try {
-            if (mDiag != null && mDiag.isRecording() && mManaged.contains(packageName)) {
+            if (mDiag != null && mDiag.isRecording() && isDiagPackage(packageName)) {
                 mDiag.onEvent(event);
             }
         } catch (Throwable t) {
@@ -466,6 +466,15 @@ public class SkipAdsService extends AccessibilityService {
         }
     }
 
+    private static boolean isDiagPackage(String p) {
+        for (String d : DiagRecorder.PACKAGES) {
+            if (d.equals(p)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void updateServiceInfo() {
         Set<String> names = new HashSet<String>();
         for (String managed : RuleSettings.getInstance(this).getManagedApps()) {
@@ -475,8 +484,9 @@ public class SkipAdsService extends AccessibilityService {
             names.addAll(mChains.packages());
         }
         if (mDiag != null && mDiag.isRecording()) {
-            names.add("com.facebook.katana");
-            names.add("com.instagram.android");
+            for (String p : DiagRecorder.PACKAGES) {
+                names.add(p);
+            }
         }
         mManaged = new HashSet<String>(names);
         String[] packageNames = names.toArray(new String[0]);
@@ -503,10 +513,10 @@ public class SkipAdsService extends AccessibilityService {
             } else if (Constants.ACTION_TIMING_RESET.equals(intent.getAction())) {
                 mTiming.reset();
             } else if (Constants.ACTION_DIAG_START.equals(intent.getAction())) {
-                if (mDiag != null && mDiag.start(120)) {
+                if (mDiag != null && mDiag.start(180)) {
                     updateServiceInfo();
                     Toast.makeText(SkipAdsService.this,
-                            "Grabando 120 s: abre Facebook o Instagram",
+                            "Grabando 180 s: abre Facebook, Instagram, YouTube y Discover",
                             Toast.LENGTH_LONG).show();
                 } else {
                     Toast.makeText(SkipAdsService.this,
