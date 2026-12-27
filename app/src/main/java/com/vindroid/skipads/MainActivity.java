@@ -42,7 +42,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         findViewById(R.id.btn_diag).setOnClickListener(v -> {
             sendBroadcast(new Intent(Constants.ACTION_DIAG_START).setPackage(getPackageName()));
             java.io.File dir = getExternalFilesDir(null);
-            toast("Grabando 60 s. Archivo en: " + (dir != null ? dir : getFilesDir()));
+            toast("Grabando 60 s (si falla se avisa). Archivo diag-*.txt en: " + (dir != null ? dir : getFilesDir()));
         });
         findViewById(R.id.btn_dns_list).setOnClickListener(v -> {
             Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
@@ -175,7 +175,10 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
             if (data != null && data.getData() != null) {
                 try {
                     String text = readText(data.getData());
-                    RuleFile.save(this, text);
+                    if (!RuleFile.save(this, text)) {
+                        toast("Error: no se pudo guardar el archivo de reglas");
+                        return;
+                    }
                     RuleTextParser.Result parsed = RuleTextParser.parse(text);
                     sendBroadcast(new Intent(Constants.ACTION_RULE_UPDATE).setPackage(getPackageName()));
                     toast("Cadenas: " + parsed.chains.size() + ", errores: " + parsed.errors.size());

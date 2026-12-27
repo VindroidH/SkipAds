@@ -10,12 +10,13 @@ import com.vindroid.skipads.core.Screen;
 import java.util.ArrayDeque;
 
 public final class AndroidScreen implements Screen<AccessibilityNodeInfo> {
-    private static final int MAX_NODES = 4000;
+    public static final int FULL_NODES = 4000;
     private static final int MAX_ANCESTORS = 6;
 
     private final AccessibilityService mService;
     private final Injector mFallback;
     private String mPackage;
+    private int mMaxNodes = FULL_NODES;
 
     public AndroidScreen(AccessibilityService s, Injector fallback) {
         mService = s;
@@ -25,6 +26,10 @@ public final class AndroidScreen implements Screen<AccessibilityNodeInfo> {
     /** Si no es null, find solo busca en una ventana de ese paquete. */
     public void setExpectedPackage(String pkg) {
         mPackage = pkg;
+    }
+
+    public void setMaxNodes(int n) {
+        mMaxNodes = n;
     }
 
     @Override
@@ -39,7 +44,7 @@ public final class AndroidScreen implements Screen<AccessibilityNodeInfo> {
         ArrayDeque<AccessibilityNodeInfo> queue = new ArrayDeque<AccessibilityNodeInfo>();
         queue.add(root);
         int seen = 0;
-        while (!queue.isEmpty() && seen < MAX_NODES) {
+        while (!queue.isEmpty() && seen < mMaxNodes) {
             AccessibilityNodeInfo node = queue.poll();
             seen++;
             if (!node.isVisibleToUser()) {

@@ -48,7 +48,11 @@ public class FadeOverlay {
         }
         view.animate().alpha(1f).setDuration(Constants.SYNC_MS).start();
         mOutMs = outMs;
-        view.postDelayed(this::hide, holdMs);
+        view.postDelayed(() -> {
+            if (mView == view) {
+                hide();
+            }
+        }, holdMs);
         mView = view;
         mShownAt = SystemClock.uptimeMillis();
     }
@@ -74,7 +78,11 @@ public class FadeOverlay {
             return;
         }
         mOutMs = outMs;
-        view.postDelayed(this::hide, capMs);
+        view.postDelayed(() -> {
+            if (mView == view) {
+                hide();
+            }
+        }, capMs);
         mView = view;
         mShownAt = SystemClock.uptimeMillis();
     }

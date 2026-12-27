@@ -21,12 +21,15 @@ public final class RuleFile {
     private RuleFile() {
     }
 
-    public static void save(Context c, String text) {
+    /** @return true si se escribio completo. */
+    public static boolean save(Context c, String text) {
         File f = new File(c.getFilesDir(), NAME);
         try (OutputStream out = new FileOutputStream(f)) {
             out.write(text.getBytes(StandardCharsets.UTF_8));
+            return true;
         } catch (IOException e) {
             Log.w(TAG, "save failed: " + e);
+            return false;
         }
     }
 

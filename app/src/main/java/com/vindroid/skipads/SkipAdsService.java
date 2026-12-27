@@ -15,6 +15,7 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.text.TextUtils;
 import android.util.Log;
+import android.widget.Toast;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 
@@ -50,6 +51,7 @@ public class SkipAdsService extends AccessibilityService {
     private boolean mMuted;
     private FadeOverlay mFade;
     private ChainController mChains;
+    private FadeOverlay mChainFade;
     private DiagRecorder mDiag;
     private volatile Set<String> mManaged = new HashSet<String>();
     private long mLastPeek;
@@ -72,11 +74,19 @@ public class SkipAdsService extends AccessibilityService {
             return;
         }
         String packageName = event.getPackageName().toString();
-        if (mChains != null) {
-            mChains.onEvent(packageName);
+        try {
+            if (mChains != null) {
+                mChains.onEvent(packageName);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "chains event failed", t);
         }
-        if (mDiag != null && mDiag.isRecording() && mManaged.contains(packageName)) {
-            mDiag.onEvent(event);
+        try {
+            if (mDiag != null && mDiag.isRecording() && mManaged.contains(packageName)) {
+                mDiag.onEvent(event);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "diag event failed", t);
         }
         if (RuleSettings.getInstance(this).getRule(packageName) == null) {
             return;
@@ -373,11 +383,47 @@ public class SkipAdsService extends AccessibilityService {
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
-        mFade = new FadeOverlay(this);
-        mChains = new ChainController(this, mFade, new GestureInjector(this));
-        mChains.recover();
-        mDiag = new DiagRecorder(this);
-        mTiming = new TimingModel(this);
+        if (mFade == null) {
+            mFade = new FadeOverlay(this);
+        }
+        // Legado primero: nada de lo nuevo puede dejarlo sin inicializar.
+        if (mTiming == null) {
+            mTiming = new TimingModel(this);
+        }
+        if (mChains != null) {
+            try {
+                mChains.destroy();
+            } catch (Throwable t) {
+                Log.w(TAG, "old chains destroy failed", t);
+            }
+            mChains = null;
+        }
+        try {
+            if (mChainFade != null) {
+                mChainFade.hide();
+            }
+            mChainFade = new FadeOverlay(this);
+            mChains = new ChainController(this, mChainFade, new GestureInjector(this));
+            mChains.recover();
+        } catch (Throwable t) {
+            Log.w(TAG, "chains init failed", t);
+            mChains = null;
+        }
+        if (mDiag == null) {
+            try {
+                mDiag = new DiagRecorder(this);
+                mDiag.setOnStopped(this::updateServiceInfo);
+            } catch (Throwable t) {
+                Log.w(TAG, "diag init failed", t);
+                mDiag = null;
+            }
+        }
+        if (mRuleReceiver != null) {
+            try {
+                unregisterReceiver(mRuleReceiver);
+            } catch (RuntimeException ignored) {
+            }
+        }
         mRuleReceiver = new RuleBroadcastReceiver();
         IntentFilter filter = new IntentFilter(Constants.ACTION_RULE_UPDATE);
         filter.addAction(Constants.ACTION_TIMING_RESET);
@@ -393,11 +439,28 @@ public class SkipAdsService extends AccessibilityService {
         if (mFade != null) {
             mFade.hide();
         }
+        if (mChainFade != null) {
+            mChainFade.hide();
+        }
+        try {
+            if (mChains != null) {
+                mChains.destroy();
+            }
+            if (mDiag != null) {
+                mDiag.stop();
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "destroy cleanup failed", t);
+        }
         mHandler.removeCallbacks(mRetry);
         mHandler.removeCallbacks(mLabelTick);
         setMuted(false);
         if (mRuleReceiver != null) {
-            unregisterReceiver(mRuleReceiver);
+            try {
+                unregisterReceiver(mRuleReceiver);
+            } catch (RuntimeException ignored) {
+            }
+            mRuleReceiver = null;
         }
     }
 
@@ -408,6 +471,10 @@ public class SkipAdsService extends AccessibilityService {
         }
         if (mChains != null) {
             names.addAll(mChains.packages());
+        }
+        if (mDiag != null && mDiag.isRecording()) {
+            names.add("com.facebook.katana");
+            names.add("com.instagram.android");
         }
         mManaged = new HashSet<String>(names);
         String[] packageNames = names.toArray(new String[0]);
@@ -423,15 +490,23 @@ public class SkipAdsService extends AccessibilityService {
         @Override
         public void onReceive(Context context, Intent intent) {
             if (Constants.ACTION_RULE_UPDATE.equals(intent.getAction())) {
-                if (mChains != null) {
-                    mChains.reload();
+                try {
+                    if (mChains != null) {
+                        mChains.reload();
+                    }
+                } catch (Throwable t) {
+                    Log.w(TAG, "chains reload failed", t);
                 }
                 updateServiceInfo();
             } else if (Constants.ACTION_TIMING_RESET.equals(intent.getAction())) {
                 mTiming.reset();
             } else if (Constants.ACTION_DIAG_START.equals(intent.getAction())) {
-                if (mDiag != null) {
-                    mDiag.start(60);
+                if (mDiag != null && mDiag.start(60)) {
+                    updateServiceInfo();
+                } else {
+                    Toast.makeText(SkipAdsService.this,
+                            "No se pudo iniciar el diagnostico (no se pudo crear el archivo)",
+                            Toast.LENGTH_LONG).show();
                 }
             }
         }

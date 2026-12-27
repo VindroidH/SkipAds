@@ -8,11 +8,13 @@ import com.vindroid.skipads.core.AnimationScaleGuard;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.lang.reflect.Method;
+import java.util.concurrent.TimeUnit;
 
 import rikka.shizuku.Shizuku;
 
 public final class ShizukuShell implements AnimationScaleGuard.Shell {
     private static final String TAG = "SkipAds.ShShell";
+    private static final long TIMEOUT_S = 2;
 
     public ShizukuShell() {
     }
@@ -39,15 +41,36 @@ public final class ShizukuShell implements AnimationScaleGuard.Shell {
             if (!available()) {
                 return "";
             }
-            Process p = newProcess(new String[]{"sh", "-c", command});
+            final Process p = newProcess(new String[]{"sh", "-c", command + " 2>&1"});
+            // Vigilante: si el comando cuelga, destroyForcibly cierra el pipe y desbloquea la lectura.
+            Thread watchdog = new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        if (!p.waitFor(TIMEOUT_S, TimeUnit.SECONDS)) {
+                            p.destroyForcibly();
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }, "SkipAds.ShWatch");
+            watchdog.setDaemon(true);
+            watchdog.start();
             InputStream in = p.getInputStream();
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buf = new byte[256];
             int n;
-            while ((n = in.read(buf)) > 0) {
-                out.write(buf, 0, n);
+            try {
+                while ((n = in.read(buf)) > 0) {
+                    out.write(buf, 0, n);
+                }
+            } catch (java.io.IOException e) {
+                Log.w(TAG, "read interrupted: " + command);
             }
-            p.waitFor();
+            if (!p.waitFor(TIMEOUT_S, TimeUnit.SECONDS)) {
+                p.destroyForcibly();
+                return "";
+            }
             return out.toString("UTF-8").trim();
         } catch (Throwable t) {
             Log.w(TAG, "run failed: " + command, t);

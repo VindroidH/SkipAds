@@ -4,6 +4,9 @@ package com.vindroid.skipads.core;
 public final class AnimationScaleGuard {
     public interface Shell {
         String run(String command);
+
+        /** false si el shell no puede ejecutar nada ahora (Shizuku caido). */
+        boolean available();
     }
 
     public interface Persist {
@@ -26,18 +29,18 @@ public final class AnimationScaleGuard {
     }
 
     public void engage() {
-        if (isPending()) {
+        if (isPending() || !mShell.available()) {
             return;
         }
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < NAMES.length; i++) {
             String v = mShell.run("settings get global " + NAMES[i]);
             if (v == null) {
-                v = "null";
+                return;
             }
             v = v.trim();
             if (v.isEmpty()) {
-                v = "null";
+                return; // lectura en blanco = fallo del shell; no tocar nada
             }
             if (i > 0) {
                 sb.append('|');
@@ -65,8 +68,8 @@ public final class AnimationScaleGuard {
 
     private void restore() {
         String s = mPersist.get();
-        if (s == null || s.isEmpty()) {
-            return;
+        if (s == null || s.isEmpty() || !mShell.available()) {
+            return; // se conserva la marca pendiente
         }
         String[] parts = s.split("\\|", -1);
         for (int i = 0; i < NAMES.length; i++) {

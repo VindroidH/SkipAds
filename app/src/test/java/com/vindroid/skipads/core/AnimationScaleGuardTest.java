@@ -12,6 +12,12 @@ public class AnimationScaleGuardTest {
     static class FakeShell implements AnimationScaleGuard.Shell {
         final List<String> cmds = new ArrayList<String>();
         final String[] values;
+        boolean up = true;
+
+        @Override
+        public boolean available() {
+            return up;
+        }
 
         FakeShell(String... values) {
             this.values = values;
@@ -101,5 +107,38 @@ public class AnimationScaleGuardTest {
         g.recoverIfPending();
         g.release();
         assertEquals(0, sh.cmds.size());
+    }
+
+    @Test
+    public void restoreKeepsPendingWhenShellDown() {
+        FakeShell sh = new FakeShell("1.0", "0.5", "null");
+        FakePersist p = new FakePersist();
+        AnimationScaleGuard g = new AnimationScaleGuard(sh, p);
+        g.engage();
+        sh.up = false;
+        sh.cmds.clear();
+        g.release();
+        g.recoverIfPending();
+        assertEquals(0, sh.cmds.size());
+        assertEquals("1.0|0.5|null", p.v);
+        sh.up = true;
+        g.recoverIfPending();
+        assertNull(p.v);
+    }
+
+    @Test
+    public void engageSkippedWhenShellDownOrReadBlank() {
+        FakeShell sh = new FakeShell("1.0", "0.5", "null");
+        FakePersist p = new FakePersist();
+        sh.up = false;
+        new AnimationScaleGuard(sh, p).engage();
+        assertNull(p.v);
+        assertEquals(0, sh.cmds.size());
+        FakeShell blank = new FakeShell("1.0", "", "1.0");
+        new AnimationScaleGuard(blank, p).engage();
+        assertNull(p.v);
+        for (String c : blank.cmds) {
+            assertEquals(true, c.startsWith("settings get"));
+        }
     }
 }

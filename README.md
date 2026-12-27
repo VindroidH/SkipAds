@@ -50,11 +50,11 @@ Cierra anuncios de Facebook e Instagram con una cadena de toques guiada por even
 ### Instalacion v2
 1. Descargue el artefacto `skipads-debug` del workflow `apk` de la rama `v2` e instale el APK. Convive con el original (`com.vindroid.skipads.cr`).
 2. Active el servicio de accesibilidad (**Auth a11y service**).
-3. Opcional: **Activar con Shizuku** para la inyeccion rapida de toques y para poner las animaciones a 0 durante la cadena.
+3. Opcional: **Activar con Shizuku** para el respaldo de toques por shell y para poner las animaciones a 0 durante la cadena. Cualquier mejora de velocidad de esa inyeccion esta por medir en la fase 0; no se promete.
 
 ### Fase 0 (obligatoria antes de confiar en las reglas)
-1. Pulse **Diagnóstico 60 s** y desplacese por Facebook e Instagram.
-2. Recupere `diag-*.txt` de `Android/data/com.vindroid.skipads.cr/files/`.
+1. Pulse **Diagnóstico 60 s** y desplacese por Facebook e Instagram. Durante la grabacion se registran ambas apps aunque no haya reglas cargadas; si no se puede crear el archivo, el servicio avisa con un aviso en pantalla.
+2. Recupere `diag-*.txt`. En Android 13 `Android/data` no se ve en el gestor de archivos: use `adb pull /sdcard/Android/data/com.vindroid.skipads.cr/files/<archivo>` o, desde Termux, `rish -c 'cat /sdcard/Android/data/com.vindroid.skipads.cr/files/<archivo>' > <archivo>`.
 3. El archivo contiene texto visible en pantalla. Queda solo en el telefono; revisenlo antes de compartirlo.
 
 ### Reglas de cadena
@@ -66,10 +66,10 @@ Una regla por linea: `paquete##matcher=>paso->paso`
 - Cargue el archivo con **Cargar reglas de cadena (.txt)**. Ejemplo (`AppRules/reglas-cadena.txt`):
 
 ```
-com.instagram.android##text=Cotizar=>click text=Bloquear->click text=No es relevante
+com.instagram.android##text=Patrocinado=>click desc~Más opciones->click text=Bloquear
 ```
 
-La regla de Instagram de ese archivo es provisional y sin verificar: ajustela con el volcado de la fase 0.
+(Ejemplo de sintaxis, no verificado.) El archivo `AppRules/reglas-cadena.txt` se entrega con todas las reglas comentadas con `!` y sin verificar: no hay pasos confirmados hasta el volcado de la fase 0.
 
 ### Modo ensayo
 Existe la preferencia `SharedPreferences "chain"`, clave booleana `dry`. Todavia no tiene interfaz para activarla.

@@ -19,10 +19,17 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
 
-/** Todo el trabajo debe ocurrir en el hilo principal. */
+/**
+ * Orquesta cadenas. Eventos, ticks y overlay corren en el hilo principal; engage/release/recover
+ * del guardian de animaciones corren en un unico hilo daemon propio. Ningun error de la cadena
+ * debe propagarse al servicio: ante una excepcion se aborta la cadena (oculta overlay, libera guardian).
+ */
 public final class ChainController {
     private static final String TAG = "SkipAds.Chain";
     private static final long COOLDOWN_MS = 1500;
+    private static final long ABORT_COOLDOWN_MS = 9000;
+    private static final long SCAN_GAP_MS = 150;
+    private static final int IDLE_NODES = 1500;
     private static final long TICK_MS = 50;
 
     private final AccessibilityService mService;
@@ -47,13 +54,29 @@ public final class ChainController {
     private final TimedInjector mInjector = new TimedInjector();
     private RuleIndex mIndex;
     private long mCooldownUntil;
+    private long mLastScan;
+    private String mPendingPkg;
+    private final Runnable mTrailing = new Runnable() {
+        @Override
+        public void run() {
+            String pkg = mPendingPkg;
+            mPendingPkg = null;
+            if (pkg != null) {
+                onEvent(pkg);
+            }
+        }
+    };
 
     private final Runnable mTick = new Runnable() {
         @Override
         public void run() {
-            mRunner.tick();
-            if (mRunner.isRunning()) {
-                mHandler.postDelayed(this, TICK_MS);
+            try {
+                mRunner.tick();
+                if (mRunner.isRunning()) {
+                    mHandler.postDelayed(this, TICK_MS);
+                }
+            } catch (Throwable t) {
+                fail("tick", t);
             }
         }
     };
@@ -103,14 +126,14 @@ public final class ChainController {
                     public void onFinished(Chain c, long totalMs) {
                         Log.i(TAG, "finished " + c.packageName + " line " + c.lineNo
                                 + " total=" + totalMs + "ms");
-                        end();
+                        end(COOLDOWN_MS);
                     }
 
                     @Override
                     public void onAborted(Chain c, int index, String reason, long totalMs) {
                         Log.i(TAG, "aborted " + c.packageName + " line " + c.lineNo
                                 + " step=" + index + " reason=" + reason + " total=" + totalMs + "ms");
-                        end();
+                        end(ABORT_COOLDOWN_MS);
                     }
                 });
         reload();
@@ -125,6 +148,14 @@ public final class ChainController {
     }
 
     public void onEvent(String pkg) {
+        try {
+            handleEvent(pkg);
+        } catch (Throwable t) {
+            fail("event", t);
+        }
+    }
+
+    private void handleEvent(String pkg) {
         if (pkg == null) {
             return;
         }
@@ -132,36 +163,83 @@ public final class ChainController {
             mRunner.onEvent();
             return;
         }
-        if (SystemClock.uptimeMillis() < mCooldownUntil) {
+        long now = SystemClock.uptimeMillis();
+        if (now < mCooldownUntil) {
             return;
         }
         java.util.List<Chain> chains = mIndex.forPackage(pkg);
         if (chains == null || chains.isEmpty()) {
             return;
         }
-        mScreen.setExpectedPackage(pkg);
-        for (Chain chain : chains) {
-            if (mScreen.find(chain.trigger) == null) {
-                continue;
+        if (now - mLastScan < SCAN_GAP_MS) {
+            // Un solo escaneo final para no perder el ultimo evento.
+            if (mPendingPkg == null) {
+                mHandler.postDelayed(mTrailing, SCAN_GAP_MS - (now - mLastScan));
             }
-            mRunner.setDryRun(mService.getSharedPreferences("chain", Context.MODE_PRIVATE)
-                    .getBoolean("dry", false));
-            mOverlay.showNow(235, 3000, 120);
-            mInjector.choose();
-            submitGuard(0);
-            if (mRunner.start(chain) && mRunner.isRunning()) {
-                mHandler.removeCallbacks(mTick);
-                mHandler.postDelayed(mTick, TICK_MS);
-            }
+            mPendingPkg = pkg;
             return;
+        }
+        mLastScan = now;
+        mScreen.setExpectedPackage(pkg);
+        mScreen.setMaxNodes(IDLE_NODES);
+        Chain hit = null;
+        try {
+            for (Chain chain : chains) {
+                if (mScreen.find(chain.trigger) != null) {
+                    hit = chain;
+                    break;
+                }
+            }
+        } finally {
+            mScreen.setMaxNodes(AndroidScreen.FULL_NODES);
+        }
+        if (hit == null) {
+            return;
+        }
+        mRunner.setDryRun(mService.getSharedPreferences("chain", Context.MODE_PRIVATE)
+                .getBoolean("dry", false));
+        mOverlay.showNow(235, 3000, 120);
+        mInjector.choose();
+        submitGuard(0);
+        if (mRunner.start(hit) && mRunner.isRunning()) {
+            mHandler.removeCallbacks(mTick);
+            mHandler.postDelayed(mTick, TICK_MS);
+        } else if (!mRunner.isRunning()) {
+            end(COOLDOWN_MS);
+        }
+    }
+
+    /** Error en codigo de cadena: aborta y deja todo liberado sin propagar. */
+    private void fail(String where, Throwable t) {
+        Log.w(TAG, "chain error in " + where, t);
+        try {
+            mRunner.abort("error");
+        } catch (Throwable ignored) {
+        }
+        try {
+            end(ABORT_COOLDOWN_MS);
+        } catch (Throwable t2) {
+            Log.w(TAG, "end after error failed", t2);
         }
     }
 
     public void onInterrupt() {
-        mRunner.abort("interrupted");
+        try {
+            mRunner.abort("interrupted");
+        } catch (Throwable t) {
+            Log.w(TAG, "abort failed", t);
+        }
         mHandler.removeCallbacks(mTick);
+        mHandler.removeCallbacks(mTrailing);
+        mPendingPkg = null;
         mOverlay.hide();
         releaseGuard();
+    }
+
+    /** Fin de vida: interrumpe, libera el guardian y cierra el hilo tras las tareas ya encoladas. */
+    public void destroy() {
+        onInterrupt();
+        mGuardExec.shutdown();
     }
 
     /** Restaura animaciones pendientes tras la muerte del proceso. */
@@ -221,11 +299,11 @@ public final class ChainController {
         }
     }
 
-    private void end() {
+    private void end(long cooldownMs) {
         mHandler.removeCallbacks(mTick);
         mOverlay.hide();
         releaseGuard();
-        mCooldownUntil = SystemClock.uptimeMillis() + COOLDOWN_MS;
+        mCooldownUntil = SystemClock.uptimeMillis() + cooldownMs;
         mService.getSharedPreferences("calib", Context.MODE_PRIVATE).edit()
                 .putString("data", mCalibrator.serialize()).apply();
     }

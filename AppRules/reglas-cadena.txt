@@ -3,13 +3,15 @@
 !   campo: text | desc | id | any    op: = (igual) ~ (contiene) ^ (empieza) $ (termina)
 !   paso:  click campo<op>valor | back
 ! El disparador es lo que identifica al anuncio; los pasos se ejecutan en orden.
-! SIN VERIFICAR: ajustar con el volcado de la fase 0.
-com.instagram.android##text=Cotizar=>click text=Bloquear->click text=No es relevante
-com.instagram.android##text=Ver detalles=>click text=Bloquear->click text=No es relevante
-com.instagram.android##text=Comprar=>click text=Bloquear->click text=No es relevante
-com.instagram.android##text=Me interesa=>click text=Bloquear->click text=No es relevante
-com.instagram.android##text=Más información=>click text=Bloquear->click text=No es relevante
-com.instagram.android##text=Registrarte=>click text=Bloquear->click text=No es relevante
-com.instagram.android##text=Reservar=>click text=Bloquear->click text=No es relevante
-com.instagram.android##text=Chatear por WhatsApp=>click text=Bloquear->click text=No es relevante
-com.instagram.android##text=Enviar solicitud=>click text=Bloquear->click text=No es relevante
+! SIN VERIFICAR hasta el volcado de la fase 0: las reglas de abajo estan COMENTADAS a proposito.
+! No hay pasos confirmados (el menu "..." debe abrirse antes de "Bloquear" y los disparadores
+! deben ser marcadores de anuncio, no etiquetas genericas). Descomente solo lo que verifique en el volcado.
+! com.instagram.android##text=Cotizar=>click text=Bloquear->click text=No es relevante
+! com.instagram.android##text=Ver detalles=>click text=Bloquear->click text=No es relevante
+! com.instagram.android##text=Comprar=>click text=Bloquear->click text=No es relevante
+! com.instagram.android##text=Me interesa=>click text=Bloquear->click text=No es relevante
+! com.instagram.android##text=Más información=>click text=Bloquear->click text=No es relevante
+! com.instagram.android##text=Registrarte=>click text=Bloquear->click text=No es relevante
+! com.instagram.android##text=Reservar=>click text=Bloquear->click text=No es relevante
+! com.instagram.android##text=Chatear por WhatsApp=>click text=Bloquear->click text=No es relevante
+! com.instagram.android##text=Enviar solicitud=>click text=Bloquear->click text=No es relevante

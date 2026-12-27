@@ -43,14 +43,16 @@ public final class DiagRecorder {
     private long mLastTry;
     private int mDumps;
     private int mLines;
+    private volatile Runnable mOnStopped;
 
     public DiagRecorder(AccessibilityService s) {
         mService = s;
     }
 
-    public synchronized void start(int seconds) {
+    /** @return true si esta grabando (incluye ya en curso). */
+    public synchronized boolean start(int seconds) {
         if (mRecording) {
-            return;
+            return true;
         }
         try {
             File dir = mService.getExternalFilesDir(null);
@@ -69,9 +71,12 @@ public final class DiagRecorder {
             mRecording = true;
             mHandler.postDelayed(mStop, Math.max(1, seconds) * 1000L);
             Log.i(TAG, "recording to " + file);
+            return true;
         } catch (Exception e) {
             Log.w(TAG, "start failed: " + e);
             closeQuietly();
+            mFile = null;
+            return false;
         }
     }
 
@@ -83,11 +88,25 @@ public final class DiagRecorder {
         return mFile;
     }
 
-    private synchronized void stop() {
-        mHandler.removeCallbacks(mStop);
-        mRecording = false;
-        closeQuietly();
-        Log.i(TAG, "stopped, dumps=" + mDumps);
+    public void setOnStopped(Runnable r) {
+        mOnStopped = r;
+    }
+
+    public void stop() {
+        synchronized (this) {
+            mHandler.removeCallbacks(mStop);
+            mRecording = false;
+            closeQuietly();
+            Log.i(TAG, "stopped, dumps=" + mDumps);
+        }
+        Runnable r = mOnStopped;
+        if (r != null) {
+            try {
+                r.run();
+            } catch (Throwable t) {
+                Log.w(TAG, "onStopped failed: " + t);
+            }
+        }
     }
 
     private void closeQuietly() {
@@ -181,8 +200,7 @@ public final class DiagRecorder {
             }
         } catch (IOException ex) {
             Log.w(TAG, "write failed: " + ex);
-            mHandler.removeCallbacks(mStop);
-            closeQuietly();
+            mHandler.post(mStop);
         }
     }
 }
