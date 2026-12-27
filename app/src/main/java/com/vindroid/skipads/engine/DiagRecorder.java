@@ -36,7 +36,8 @@ import java.util.regex.Pattern;
 public final class DiagRecorder {
     private static final String TAG = "SkipAds.DiagRecorder";
     private static final Pattern MARKER = Pattern.compile(
-            "Publicidad|Patrocinado|Sponsored|Sugerencia", Pattern.CASE_INSENSITIVE);
+            "Publicidad|Patrocinado|Sponsored|Sugerencia"
+                    + "|Ocultar|Reportar|interesa|relevante|Bloquear|anuncio|Por qu\u00e9", Pattern.CASE_INSENSITIVE);
     private static final long MIN_DUMP_GAP_MS = 400;
     private static final int MAX_DUMPS = 200;
     private static final int MAX_NODES = 4000;
@@ -244,7 +245,9 @@ public final class DiagRecorder {
             if (now - mLastTry < MIN_DUMP_GAP_MS || mDumps >= MAX_DUMPS) {
                 return;
             }
-            boolean window = e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED;
+            String cn = cls == null ? "" : cls.toString();
+            boolean window = e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+                    || cn.contains("Dialog") || cn.contains("BottomSheet");
             mLastTry = now;
             AccessibilityNodeInfo root = mService.getRootInActiveWindow();
             if (root == null) {

@@ -17,6 +17,10 @@ public final class ChainRunner<N> {
     private int index;
     private long chainStart;
     private long stepStart;
+    private N trigger;
+
+    /** Niveles maximos de ancestros que se suben desde el disparador. */
+    public static final int MAX_SCOPE_LEVELS = 6;
 
     public ChainRunner(Screen<N> s, Clock clock, Listener l) {
         this.screen = s;
@@ -33,8 +37,14 @@ public final class ChainRunner<N> {
     }
 
     public boolean start(Chain c) {
+        return start(c, null);
+    }
+
+    /** trigger: nodo que disparo la cadena; acota la busqueda de cada paso a su publicacion. */
+    public boolean start(Chain c, N trigger) {
         if (chain != null) return false;
         chain = c;
+        this.trigger = trigger;
         index = 0;
         chainStart = clock.now();
         stepStart = chainStart;
@@ -51,7 +61,7 @@ public final class ChainRunner<N> {
             if (s.verb == Step.Verb.BACK) {
                 ok = (dryRun && last) ? true : screen.back();
             } else {
-                N node = screen.find(s.target);
+                N node = findTarget(s.target);
                 if (node == null) return;
                 ok = (dryRun && last) ? true : screen.click(node);
             }
@@ -61,6 +71,7 @@ public final class ChainRunner<N> {
             long elapsed = now - stepStart;
             if (last) {
                 chain = null;
+                trigger = null;
                 if (!dryRun) listener.onStepDone(c, done, elapsed);
                 listener.onFinished(c, now - chainStart);
                 return;
@@ -69,6 +80,28 @@ public final class ChainRunner<N> {
             stepStart = now;
             listener.onStepDone(c, done, elapsed);
         }
+    }
+
+    /** Busca en el ancestro mas cercano del disparador que contenga el objetivo; si no, en toda la pantalla. */
+    private N findTarget(Matcher m) {
+        if (trigger != null) {
+            N cur = trigger;
+            boolean owned = false;
+            for (int level = 1; level <= MAX_SCOPE_LEVELS; level++) {
+                N up = screen.parent(cur);
+                if (owned) screen.release(cur);
+                if (up == null) return screen.find(m);
+                cur = up;
+                owned = true;
+                N hit = screen.findWithin(cur, m);
+                if (hit != null) {
+                    if (hit != cur) screen.release(cur);
+                    return hit;
+                }
+            }
+            if (owned) screen.release(cur);
+        }
+        return screen.find(m);
     }
 
     public void tick() {
@@ -81,6 +114,7 @@ public final class ChainRunner<N> {
         Chain c = chain;
         int i = index;
         chain = null;
+        trigger = null;
         listener.onAborted(c, i, reason, clock.now() - chainStart);
     }
 

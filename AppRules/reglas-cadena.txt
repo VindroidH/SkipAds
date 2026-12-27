@@ -15,3 +15,14 @@
 ! com.instagram.android##text=Reservar=>click text=Bloquear->click text=No es relevante
 ! com.instagram.android##text=Chatear por WhatsApp=>click text=Bloquear->click text=No es relevante
 ! com.instagram.android##text=Enviar solicitud=>click text=Bloquear->click text=No es relevante
+!
+! --- Verificado en el primer volcado de fase 0 (Honor X7, 720x1600) ---
+! Cabecera de un anuncio (ViewGroup com.instagram.android:id/row_feed_profile_header) contiene:
+!   Button id=com.instagram.android:id/secondary_label text="Publicidad" (clicable)  -> disparador
+!   ImageView id=com.instagram.android:id/media_option_button desc="Más acciones para esta publicación" (clicable, los tres puntos) -> paso 1
+! Los pasos se buscan primero dentro de la publicacion del disparador (hasta 6 ancestros) y luego en toda la pantalla.
+! Forma exacta de la linea (el disparador usa la misma gramatica campo<op>valor; el primer '=>' separa disparador y pasos):
+!   com.instagram.android##id=com.instagram.android:id/secondary_label=>click id=com.instagram.android:id/media_option_button
+! Alternativa mas especifica (otras etiquetas pueden compartir el id secondary_label):
+!   com.instagram.android##text=Publicidad=>click id=com.instagram.android:id/media_option_button
+! Los pasos DESPUES de abrir el menu son DESCONOCIDOS hasta el segundo diagnostico (120 s); no se inventan entradas de menu.

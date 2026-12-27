@@ -23,7 +23,7 @@ Instale `SkipAds-cr-*-debug.apk`, cargue `reglas-reels.json` con **Select rule c
 - Cadena de toques guiada por eventos de accesibilidad con overlay inmediato (tope 3000 ms) para Facebook e Instagram.
 - Reglas de texto (`AppRules/reglas-cadena.txt`), cargadas con **Cargar reglas de cadena (.txt)**. Una linea con error se omite y se informa con su numero.
 - Instagram: la regla es provisional y sin verificar hasta tener el volcado de la fase 0.
-- Fase 0: **Diagnóstico 60 s** graba `diag-*.txt` en `Android/data/com.vindroid.skipads.cr/files/`.
+- Fase 0: **Diagnóstico 120 s** graba `diag-*.txt` en `Android/data/com.vindroid.skipads.cr/files/`.
 - Modo ensayo: preferencia `chain`/`dry`, sin interfaz todavia.
 - Calibracion: solo registra latencias (p90); aun no ajusta tiempos.
 - Pendiente: filtro DNS y listas Adblock Plus en el nuevo motor, YouTube y Google Discover.

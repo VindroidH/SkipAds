@@ -185,10 +185,13 @@ public final class ChainController {
         mScreen.setExpectedPackage(pkg);
         mScreen.setMaxNodes(IDLE_NODES);
         Chain hit = null;
+        android.view.accessibility.AccessibilityNodeInfo hitNode = null;
         try {
             for (Chain chain : chains) {
-                if (mScreen.find(chain.trigger) != null) {
+                android.view.accessibility.AccessibilityNodeInfo tn = mScreen.find(chain.trigger);
+                if (tn != null) {
                     hit = chain;
+                    hitNode = tn;
                     break;
                 }
             }
@@ -203,7 +206,7 @@ public final class ChainController {
         mOverlay.showNow(235, 3000, 120);
         mInjector.choose();
         submitGuard(0);
-        if (mRunner.start(hit) && mRunner.isRunning()) {
+        if (mRunner.start(hit, hitNode) && mRunner.isRunning()) {
             mHandler.removeCallbacks(mTick);
             mHandler.postDelayed(mTick, TICK_MS);
         } else if (!mRunner.isRunning()) {

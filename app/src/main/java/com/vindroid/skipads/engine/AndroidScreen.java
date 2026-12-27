@@ -69,6 +69,56 @@ public final class AndroidScreen implements Screen<AccessibilityNodeInfo> {
     }
 
     @Override
+    public AccessibilityNodeInfo parent(AccessibilityNodeInfo node) {
+        return node.getParent();
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void release(AccessibilityNodeInfo node) {
+        if (node != null) {
+            node.recycle();
+        }
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public AccessibilityNodeInfo findWithin(AccessibilityNodeInfo root, Matcher m) {
+        ArrayDeque<AccessibilityNodeInfo> queue = new ArrayDeque<AccessibilityNodeInfo>();
+        queue.add(root);
+        int seen = 0;
+        AccessibilityNodeInfo found = null;
+        while (!queue.isEmpty() && seen < mMaxNodes) {
+            AccessibilityNodeInfo node = queue.poll();
+            seen++;
+            if (!node.isVisibleToUser()) {
+                if (node != root) node.recycle();
+                continue;
+            }
+            CharSequence text = node.getText();
+            CharSequence desc = node.getContentDescription();
+            if (m.matches(text == null ? null : text.toString(),
+                    desc == null ? null : desc.toString(),
+                    node.getViewIdResourceName())) {
+                found = node;
+                break;
+            }
+            int n = node.getChildCount();
+            for (int i = 0; i < n; i++) {
+                AccessibilityNodeInfo child = node.getChild(i);
+                if (child != null) {
+                    queue.add(child);
+                }
+            }
+            if (node != root) node.recycle();
+        }
+        for (AccessibilityNodeInfo rest : queue) {
+            if (rest != root) rest.recycle();
+        }
+        return found;
+    }
+
+    @Override
     public boolean click(AccessibilityNodeInfo node) {
         AccessibilityNodeInfo cur = node;
         for (int depth = 0; cur != null && depth <= MAX_ANCESTORS; depth++) {

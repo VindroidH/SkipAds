@@ -503,10 +503,10 @@ public class SkipAdsService extends AccessibilityService {
             } else if (Constants.ACTION_TIMING_RESET.equals(intent.getAction())) {
                 mTiming.reset();
             } else if (Constants.ACTION_DIAG_START.equals(intent.getAction())) {
-                if (mDiag != null && mDiag.start(60)) {
+                if (mDiag != null && mDiag.start(120)) {
                     updateServiceInfo();
                     Toast.makeText(SkipAdsService.this,
-                            "Grabando 60 s: abre Facebook o Instagram",
+                            "Grabando 120 s: abre Facebook o Instagram",
                             Toast.LENGTH_LONG).show();
                 } else {
                     Toast.makeText(SkipAdsService.this,
