@@ -82,3 +82,7 @@ Existe la preferencia `SharedPreferences "chain"`, clave booleana `dry`. Todavia
 - Metas por validar con la fase 0: overlay <= 100 ms, cadena <= 600 ms.
 - La calibracion solo registra latencias (p90); aun no ajusta tiempos.
 - El filtro DNS y las listas Adblock Plus quedan para un hito posterior; YouTube y Google Discover, para el siguiente.
+
+## Reglas incluidas (verificadas con volcados reales)
+
+`AppRules/reglas-cadena.txt` trae reglas activas para Instagram y YouTube (Facebook y Discover aun sin regla). Cargalas con "Cargar reglas de cadena (.txt)". El paso intermedio de YouTube (menu tras "Mas opciones") no se capturo: si la cadena no cierra el anuncio, repite el diagnostico y mandalo.

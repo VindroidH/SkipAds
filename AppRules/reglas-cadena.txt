@@ -2,27 +2,18 @@
 ! Sintaxis: paquete##campo<op>valor=>paso->paso
 !   campo: text | desc | id | any    op: = (igual) ~ (contiene) ^ (empieza) $ (termina)
 !   paso:  click campo<op>valor | back
-! El disparador es lo que identifica al anuncio; los pasos se ejecutan en orden.
-! SIN VERIFICAR hasta el volcado de la fase 0: las reglas de abajo estan COMENTADAS a proposito.
-! No hay pasos confirmados (el menu "..." debe abrirse antes de "Bloquear" y los disparadores
-! deben ser marcadores de anuncio, no etiquetas genericas). Descomente solo lo que verifique en el volcado.
-! com.instagram.android##text=Cotizar=>click text=Bloquear->click text=No es relevante
-! com.instagram.android##text=Ver detalles=>click text=Bloquear->click text=No es relevante
-! com.instagram.android##text=Comprar=>click text=Bloquear->click text=No es relevante
-! com.instagram.android##text=Me interesa=>click text=Bloquear->click text=No es relevante
-! com.instagram.android##text=Más información=>click text=Bloquear->click text=No es relevante
-! com.instagram.android##text=Registrarte=>click text=Bloquear->click text=No es relevante
-! com.instagram.android##text=Reservar=>click text=Bloquear->click text=No es relevante
-! com.instagram.android##text=Chatear por WhatsApp=>click text=Bloquear->click text=No es relevante
-! com.instagram.android##text=Enviar solicitud=>click text=Bloquear->click text=No es relevante
+! El disparador identifica al anuncio; los pasos se ejecutan en orden y se buscan primero dentro de la publicacion del disparador.
 !
-! --- Verificado en el primer volcado de fase 0 (Honor X7, 720x1600) ---
-! Cabecera de un anuncio (ViewGroup com.instagram.android:id/row_feed_profile_header) contiene:
-!   Button id=com.instagram.android:id/secondary_label text="Publicidad" (clicable)  -> disparador
-!   ImageView id=com.instagram.android:id/media_option_button desc="Más acciones para esta publicación" (clicable, los tres puntos) -> paso 1
-! Los pasos se buscan primero dentro de la publicacion del disparador (hasta 6 ancestros) y luego en toda la pantalla.
-! Forma exacta de la linea (el disparador usa la misma gramatica campo<op>valor; el primer '=>' separa disparador y pasos):
-!   com.instagram.android##id=com.instagram.android:id/secondary_label=>click id=com.instagram.android:id/media_option_button
-! Alternativa mas especifica (otras etiquetas pueden compartir el id secondary_label):
-!   com.instagram.android##text=Publicidad=>click id=com.instagram.android:id/media_option_button
-! Los pasos DESPUES de abrir el menu son DESCONOCIDOS hasta el segundo diagnostico (120 s); no se inventan entradas de menu.
+! --- ACTIVAS: verificadas con los volcados de fase 0 (Honor X7, 720x1600, 2026-12-27) ---
+! Instagram: disparador = etiqueta "Publicidad"; menu ... -> "No me interesa" -> motivo "No es relevante".
+com.instagram.android##text=Publicidad=>click id=com.instagram.android:id/media_option_button->click text=No me interesa->click text=No es relevante
+! YouTube: disparador = etiqueta "Patrocinado"; "Mas opciones" -> "Bloquear" -> "Continuar" -> cerrar panel "Mi centro de anuncios".
+! Paso intermedio sin capturar: si "Mas opciones" abre un menu antes del panel, la cadena aborta por tiempo y restaura animaciones.
+com.google.android.youtube##desc=Patrocinado=>click any=Más opciones->click any=Bloquear->click any=Continuar->click any=Cerrar
+!
+! --- SIN REGLA: Facebook (etiqueta de anuncio ofuscada en el volcado) y Google Discover (no se capturo una tarjeta patrocinada) ---
+!
+! --- Referencia: datos del volcado de Instagram ---
+! Cabecera del anuncio (id row_feed_profile_header): secondary_label text="Publicidad"; media_option_button desc="Más acciones para esta publicación".
+! Menu: control_option_text "No me interesa" | "Me interesa" | "Reportar anuncio" | "Por qué ves este anuncio".
+! Motivos tras "No me interesa": report_tag_title "No es relevante" y otros.
