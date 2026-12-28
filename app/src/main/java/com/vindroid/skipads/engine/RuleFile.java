@@ -33,6 +33,35 @@ public final class RuleFile {
         }
     }
 
+    public static final String ASSET = "reglas-cadena.txt";
+
+    /** Lee las reglas incluidas en el APK; null si falla. */
+    public static String readAsset(Context c) {
+        try (InputStream in = c.getAssets().open(ASSET)) {
+            ByteArrayOutputStream buf = new ByteArrayOutputStream();
+            byte[] chunk = new byte[4096];
+            int n;
+            while ((n = in.read(chunk)) > 0) {
+                buf.write(chunk, 0, n);
+            }
+            return new String(buf.toByteArray(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            Log.w(TAG, "asset failed: " + e);
+            return null;
+        }
+    }
+
+    /** Sobrescribe chains.txt con las reglas incluidas. */
+    public static boolean useBundled(Context c) {
+        String text = readAsset(c);
+        return text != null && save(c, text);
+    }
+
+    /** Si chains.txt no existe, lo crea desde el asset. @return true si lo sembro. */
+    public static boolean seedIfMissing(Context c) {
+        return !new File(c.getFilesDir(), NAME).exists() && useBundled(c);
+    }
+
     public static RuleTextParser.Result load(Context c) {
         File f = new File(c.getFilesDir(), NAME);
         if (!f.exists()) {

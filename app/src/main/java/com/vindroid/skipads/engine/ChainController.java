@@ -54,6 +54,11 @@ public final class ChainController {
     private final Injector mFallbackInjector;
     private final TimedInjector mInjector = new TimedInjector();
     private RuleIndex mIndex;
+    private int mScans;
+    private int mHits;
+    private long mLastFlush;
+    private String mLast = "";
+    private final java.util.Map<String, Long> mMissLog = new java.util.HashMap<String, Long>();
     private long mCooldownUntil;
     private long mLastScan;
     private String mPendingPkg;
@@ -128,6 +133,7 @@ public final class ChainController {
                     public void onFinished(Chain c, long totalMs) {
                         Log.i(TAG, "finished " + c.packageName + " line " + c.lineNo
                                 + " total=" + totalMs + "ms");
+                        note("cadena terminada " + totalMs + " ms", true);
                         end(COOLDOWN_MS);
                     }
 
@@ -135,10 +141,35 @@ public final class ChainController {
                     public void onAborted(Chain c, int index, String reason, long totalMs) {
                         Log.i(TAG, "aborted " + c.packageName + " line " + c.lineNo
                                 + " step=" + index + " reason=" + reason + " total=" + totalMs + "ms");
+                        note("abortada paso " + index + ": " + reason, true);
                         end(ABORT_COOLDOWN_MS);
                     }
                 });
         reload();
+    }
+
+    /** Guarda ultimo evento y contadores; sin force, a lo mas cada 2 s. */
+    private void note(String what, boolean force) {
+        long now = SystemClock.uptimeMillis();
+        if (what != null) {
+            mLast = new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US)
+                    .format(new java.util.Date()) + " " + what;
+        }
+        if (!force && now - mLastFlush < 2000) {
+            return;
+        }
+        mLastFlush = now;
+        try {
+            android.content.SharedPreferences.Editor e = mService
+                    .getSharedPreferences("chain", Context.MODE_PRIVATE).edit()
+                    .putInt("scans", mScans).putInt("hits", mHits);
+            if (!mLast.isEmpty()) {
+                e.putString("last", mLast);
+            }
+            e.apply();
+        } catch (Throwable t) {
+            Log.w(TAG, "note failed", t);
+        }
     }
 
     public void reload() {
@@ -182,6 +213,7 @@ public final class ChainController {
             return;
         }
         mLastScan = now;
+        mScans++;
         mScreen.setExpectedPackage(pkg);
         mScreen.setMaxNodes(IDLE_NODES);
         Chain hit = null;
@@ -199,8 +231,17 @@ public final class ChainController {
             mScreen.setMaxNodes(AndroidScreen.FULL_NODES);
         }
         if (hit == null) {
+            Long lastLog = mMissLog.get(pkg);
+            if (lastLog == null || now - lastLog >= 10000) {
+                mMissLog.put(pkg, now);
+                Log.i(TAG, "scan " + pkg + " nodes=" + mScreen.lastSeen() + " sin disparador");
+            }
+            note(null, false);
             return;
         }
+        mHits++;
+        Log.i(TAG, "trigger " + hit.packageName + " line " + hit.lineNo);
+        note("disparador visto " + pkg, true);
         mRunner.setDryRun(mService.getSharedPreferences("chain", Context.MODE_PRIVATE)
                 .getBoolean("dry", false));
         mOverlay.showNow(235, 3000, 120);
@@ -217,6 +258,7 @@ public final class ChainController {
     /** Error en codigo de cadena: aborta y deja todo liberado sin propagar. */
     private void fail(String where, Throwable t) {
         Log.w(TAG, "chain error in " + where, t);
+        note("error: " + t.getClass().getSimpleName(), true);
         try {
             mRunner.abort("error");
         } catch (Throwable ignored) {

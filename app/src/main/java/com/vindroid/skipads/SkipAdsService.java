@@ -403,6 +403,7 @@ public class SkipAdsService extends AccessibilityService {
                 mChainFade.hide();
             }
             mChainFade = new FadeOverlay(this);
+            com.vindroid.skipads.engine.RuleFile.seedIfMissing(this);
             mChains = new ChainController(this, mChainFade, new GestureInjector(this));
             mChains.recover();
         } catch (Throwable t) {

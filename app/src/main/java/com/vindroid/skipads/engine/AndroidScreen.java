@@ -17,6 +17,7 @@ public final class AndroidScreen implements Screen<AccessibilityNodeInfo> {
     private final Injector mFallback;
     private String mPackage;
     private int mMaxNodes = FULL_NODES;
+    private int mLastSeen;
 
     public AndroidScreen(AccessibilityService s, Injector fallback) {
         mService = s;
@@ -32,8 +33,14 @@ public final class AndroidScreen implements Screen<AccessibilityNodeInfo> {
         mMaxNodes = n;
     }
 
+    /** Nodos recorridos por la ultima busqueda (para diagnostico). */
+    public int lastSeen() {
+        return mLastSeen;
+    }
+
     @Override
     public AccessibilityNodeInfo find(Matcher m) {
+        mLastSeen = 0;
         AccessibilityNodeInfo root = mService.getRootInActiveWindow();
         if (root == null) {
             return null;
@@ -47,6 +54,7 @@ public final class AndroidScreen implements Screen<AccessibilityNodeInfo> {
         while (!queue.isEmpty() && seen < mMaxNodes) {
             AccessibilityNodeInfo node = queue.poll();
             seen++;
+            mLastSeen = seen;
             if (!node.isVisibleToUser()) {
                 continue;
             }

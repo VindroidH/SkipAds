@@ -75,7 +75,7 @@ com.instagram.android##text=Patrocinado=>click desc~Más opciones->click text=Bl
 (Ejemplo de sintaxis, no verificado.) El archivo `AppRules/reglas-cadena.txt` se entrega con todas las reglas comentadas con `!` y sin verificar: no hay pasos confirmados hasta el volcado de la fase 0.
 
 ### Modo ensayo
-Existe la preferencia `SharedPreferences "chain"`, clave booleana `dry`. Todavia no tiene interfaz para activarla.
+Interruptor "Modo ensayo" en la app (`SharedPreferences "chain"`, `dry`): detecta y muestra el destello, pero no toca.
 
 ### Limites conocidos
 - Codigo Android sin probar en un dispositivo.
@@ -86,3 +86,9 @@ Existe la preferencia `SharedPreferences "chain"`, clave booleana `dry`. Todavia
 ## Reglas incluidas (verificadas con volcados reales)
 
 `AppRules/reglas-cadena.txt` trae reglas activas para Instagram y YouTube (Facebook y Discover aun sin regla). Cargalas con "Cargar reglas de cadena (.txt)". El paso intermedio de YouTube (menu tras "Mas opciones") no se capturo: si la cadena no cierra el anuncio, repite el diagnostico y mandalo.
+
+## Si no hace nada
+
+1. Abre la app y mira la linea de estado: servicio ACTIVO, cadenas > 0, y si "Eventos" sube al usar Instagram/YouTube. "Disparadores" sube cuando ve un anuncio. Las reglas vienen dentro del APK; "Usar reglas incluidas" las restablece.
+2. Activa "Modo ensayo": si hay destello al salir un anuncio, la deteccion funciona y falla solo el toque.
+3. Para mandarme el registro: `rish -c 'logcat -d | grep SkipAds'` y pega la salida.

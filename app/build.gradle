@@ -20,11 +20,23 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
+    sourceSets {
+        main {
+            // Solo reglas-cadena.txt (copiado por la tarea); no choca con src/main/assets.
+            assets.srcDirs += "$buildDir/generated/chainrules"
+        }
+    }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
     }
 }
+
+tasks.register('copyChainRules', Copy) {
+    from("$rootDir/AppRules/reglas-cadena.txt")
+    into("$buildDir/generated/chainrules")
+}
+tasks.matching { it.name == 'preBuild' }.configureEach { dependsOn 'copyChainRules' }
 
 dependencies {
 

@@ -34,6 +34,24 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         mConfigBtn = findViewById(R.id.btn_config);
 
         mPermissionBtn.setOnClickListener(this);
+        if (RuleFile.seedIfMissing(this)) {
+            sendBroadcast(new Intent(Constants.ACTION_RULE_UPDATE).setPackage(getPackageName()));
+        }
+        findViewById(R.id.btn_bundled_rules).setOnClickListener(v -> {
+            if (RuleFile.useBundled(this)) {
+                sendBroadcast(new Intent(Constants.ACTION_RULE_UPDATE).setPackage(getPackageName()));
+                toast("Reglas incluidas cargadas");
+            } else {
+                toast("Error: no se pudieron cargar las reglas incluidas");
+            }
+            showStatus();
+        });
+        final android.widget.CompoundButton dry = findViewById(R.id.switch_dry);
+        dry.setChecked(getSharedPreferences("chain", MODE_PRIVATE).getBoolean("dry", false));
+        dry.setOnCheckedChangeListener((b, on) -> {
+            getSharedPreferences("chain", MODE_PRIVATE).edit().putBoolean("dry", on).apply();
+            showStatus();
+        });
         findViewById(R.id.btn_timing_reset).setOnClickListener(v -> {
             getSharedPreferences("timing", MODE_PRIVATE).edit().clear().apply();
             sendBroadcast(new Intent(Constants.ACTION_TIMING_RESET).setPackage(getPackageName()));
@@ -106,6 +124,23 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     protected void onResume() {
         super.onResume();
         showTiming();
+        showStatus();
+    }
+
+    private void showStatus() {
+        android.content.SharedPreferences p = getSharedPreferences("chain", MODE_PRIVATE);
+        RuleTextParser.Result r = RuleFile.load(this);
+        java.util.TreeSet<String> pkgs = new java.util.TreeSet<String>();
+        for (com.vindroid.skipads.core.Chain c : r.chains) {
+            pkgs.add(c.packageName);
+        }
+        String last = p.getString("last", "");
+        ((TextView) findViewById(R.id.text_status)).setText(
+                "Servicio: " + (isServiceEnabled() ? "ACTIVO" : "APAGADO") + "\n"
+                + "Cadenas: " + r.chains.size() + " " + pkgs + "\n"
+                + "Ensayo: " + (p.getBoolean("dry", false) ? "SI" : "no") + "\n"
+                + "Eventos: " + p.getInt("scans", 0) + "  Disparadores: " + p.getInt("hits", 0) + "\n"
+                + "Ultimo: " + (last.isEmpty() ? "-" : last));
     }
 
     private void showTiming() {

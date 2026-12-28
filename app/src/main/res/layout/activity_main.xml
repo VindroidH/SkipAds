@@ -70,6 +70,25 @@
         android:text="Reiniciar aprendizaje de tiempos" />
 
     <TextView
+        android:id="@+id/text_status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:padding="8dp"
+        android:textIsSelectable="true" />
+
+    <Button
+        android:id="@+id/btn_bundled_rules"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Usar reglas incluidas" />
+
+    <Switch
+        android:id="@+id/switch_dry"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Modo ensayo (no toca, solo muestra)" />
+
+    <TextView
         android:id="@+id/text_timing"
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />
