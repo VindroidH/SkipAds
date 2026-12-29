@@ -1,0 +1,5 @@
+{
+  "name": "SkipAds",
+  "description": "Configure JSON ad-skipping rules and test the SkipAds accessibility matching engine.",
+  "requestFramePermissions": []
+}
