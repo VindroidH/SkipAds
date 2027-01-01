@@ -1,0 +1,19 @@
+! Reglas de cadena de SkipAds v2. Una regla por linea; las lineas que empiezan con ! son comentarios.
+! Sintaxis: paquete##campo<op>valor=>paso->paso
+!   campo: text | desc | id | any    op: = (igual) ~ (contiene) ^ (empieza) $ (termina)
+!   paso:  click campo<op>valor | back
+! El disparador identifica al anuncio; los pasos se ejecutan en orden y se buscan primero dentro de la publicacion del disparador.
+!
+! --- ACTIVAS: verificadas con los volcados de fase 0 (Honor X7, 720x1600, 2026-12-27) ---
+! Instagram: disparador = etiqueta "Publicidad"; menu ... -> "No me interesa" -> motivo "No es relevante".
+com.instagram.android##text=Publicidad=>click id=com.instagram.android:id/media_option_button->click text=No me interesa->click text=No es relevante
+! YouTube: disparador = etiqueta "Patrocinado"; "Mas opciones" -> "Bloquear" -> "Continuar" -> cerrar panel "Mi centro de anuncios".
+! Paso intermedio sin capturar: si "Mas opciones" abre un menu antes del panel, la cadena aborta por tiempo y restaura animaciones.
+com.google.android.youtube##desc=Patrocinado=>click any=Más opciones->click any=Bloquear->click any=Continuar->click any=Cerrar
+!
+! --- SIN REGLA: Facebook (etiqueta de anuncio ofuscada en el volcado) y Google Discover (no se capturo una tarjeta patrocinada) ---
+!
+! --- Referencia: datos del volcado de Instagram ---
+! Cabecera del anuncio (id row_feed_profile_header): secondary_label text="Publicidad"; media_option_button desc="Más acciones para esta publicación".
+! Menu: control_option_text "No me interesa" | "Me interesa" | "Reportar anuncio" | "Por qué ves este anuncio".
+! Motivos tras "No me interesa": report_tag_title "No es relevante" y otros.
